@@ -291,12 +291,8 @@ class Session:
 
             dataset_id = dataset.DataSetId
 
-            assert dataset.DataArrays
-
             for array in dataset.DataArrays:
-                assert array.DataValueType
                 array_type = array.DataValueType.name
-                # array_id = array.DataArrayId  # What is this used for?
                 values_id = array.DataValuesId
 
                 response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')

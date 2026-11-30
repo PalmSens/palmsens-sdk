@@ -235,6 +235,7 @@ class Session:
         """
         data = await self._http.get('/Measurements')
         refs = [MeasurementListResult.model_validate(item) for item in data.json()]
+        self._refs = refs
         # TODO: Expose `MeasurementListResult` data via Measurement.info()
         return [Measurement(str(ref.Id), session=self) for ref in refs]
 
@@ -279,11 +280,10 @@ class Session:
         import numpy as np
 
         raw_info = await self._get_measurement_info(ref)
+        self._raw_info = raw_info
         root_attrs = MeasurementInfo.from_dto(raw_info)
 
         datasets = []
-
-        assert raw_info.RawDataSets
 
         for dataset in raw_info.RawDataSets:
             data_vars = {}

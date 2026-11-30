@@ -3,6 +3,8 @@
 # Upstream declares everything nullable
 # We normalize at codegen, fix if the backend ever changes this
 
+from __future__ import annotations
+
 import json
 
 import httpx2
@@ -15,8 +17,26 @@ outfile = 'schema.strict.json'
 
 # keep `nullable: true` in these models
 KEEP_OPTIONAL: list[tuple[str, str]] = [
-    ('MeasuringRange', 'Value'),  # These are marked readOnly
-    ('MeasuringRange', 'Prefix'),
+    ('DataArrayResult', 'CustomUnit'),
+    ('FirmwareVersion', 'CommitId'),
+    ('FirmwareVersion', 'ReleaseDate'),
+    ('InstrumentDetails', 'Group'),
+    ('InstrumentDetails', 'GroupId'),
+    ('InstrumentDetails', 'LicenseSettings'),
+    ('InstrumentDetailsId', 'Value'),
+    ('LicenseSettingsPatchResult', 'HasBiPot'),
+    ('LicenseSettingsPatchResult', 'HasIrCompensation'),
+    ('LicenseSettingsPatchResult', 'MaximumAppliedPotential'),
+    ('LicenseSettingsPatchResult', 'MaximumEISFrequency'),
+    ('LicenseSettingsPatchResult', 'MaximumGEISFrequency'),
+    ('LicenseSettingsPatchResult', 'MeasuredPotentialRanges'),
+    ('LicenseSettingsPatchResult', 'MinimumAppliedPotential'),
+    ('MeasurementInstrumentResult', 'MultiChannelId'),
+    ('MeasurementInstrumentResult', 'MutliChannelGroupName'),
+    ('MeasurementResult', 'IrCompensationResistanceOhm'),
+    ('MeasuringRange', 'Prefix'),  # These are marked readOnly
+    ('MeasuringRange', 'Value'),
+    ('MethodResult', 'UserName'),
 ]
 
 READONLY_OVERRIDES = [
@@ -50,6 +70,5 @@ print(f"""
 run this next:
 
     datamodel-codegen --input {outfile} --input-file-type openapi --output {wirepy} \
-    --extra-fields ignore \
-    --read-only-write-only-model-type request-response
+    --extra-fields ignore
 """)

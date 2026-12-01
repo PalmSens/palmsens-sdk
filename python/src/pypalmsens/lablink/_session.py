@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from pypalmsens.lablink._data import build_attrs
+
 from ..types import MethodTypeCompatible
 from ._client import HttpClient
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
@@ -235,8 +237,6 @@ class Session:
         """
         data = await self._http.get('/Measurements')
         refs = [MeasurementListResult.model_validate(item) for item in data.json()]
-        self._refs = refs
-        # TODO: Expose `MeasurementListResult` data via Measurement.info()
         return [Measurement(str(ref.Id), session=self) for ref in refs]
 
     async def _get_measurement_info(self, ref: Measurement | str) -> MeasurementResult:
@@ -280,8 +280,7 @@ class Session:
         import numpy as np
 
         raw_info = await self._get_measurement_info(ref)
-        self._raw_info = raw_info
-        root_attrs = MeasurementInfo.from_dto(raw_info)
+        root_attrs = build_attrs(raw_info)
 
         datasets = []
 
@@ -331,7 +330,7 @@ class Session:
             data = xr.concat(datasets, pd.Index(len(datasets), name='new_dim'))
         else:
             data = datasets[0]
-            data.attrs = root_attrs.model_dump()
+            data.attrs = root_attrs
 
         return data
 

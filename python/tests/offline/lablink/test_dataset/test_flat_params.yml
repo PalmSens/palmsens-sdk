@@ -1,0 +1,5 @@
+params.cell_mode_after_measurement: CellModeAfterMeasurementOff
+params.interval_time_s: 0.01
+params.potential_ocp: false
+params.potential_v: 0
+params.run_time_s: 0.1

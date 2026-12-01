@@ -1,0 +1,11 @@
+params.level.0.applied_current_a: 0.5
+params.level.0.record_level: true
+params.level.0.run_time_s: 0.1
+params.level.0.use_maximum_potential_limit: false
+params.level.0.use_minimum_potential_limit: false
+params.level.1.applied_current_a: 0.3
+params.level.1.record_level: true
+params.level.1.run_time_s: 0.2
+params.level.1.use_maximum_potential_limit: false
+params.level.1.use_minimum_potential_limit: false
+params.level_count: 2

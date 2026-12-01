@@ -1,382 +1,138 @@
-"""Submodule for measurement data arrays and datasets.
-
-[DataArray][] holds the values of one measured quantity, and [Dataset][]
-groups the data arrays that make up a measurement.
-
-"""
+"""Submodule for measurement data arrays and datasets."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from datetime import datetime
-from typing import Any, ClassVar, Literal, Self, cast, overload
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any
 
-import System
-import xarray as xr
-from PalmSens.Sdk.Lablink.Example.Lablink.Models import Data as PSData
-from PalmSens.Sdk.Lablink.Example.Lablink.Models import Dtos as PSDtos
-from typing_extensions import override
-
-from .._data import Method
-from .._data.data_array import implementation
-from .._types import (
-    AllowedCurrentRanges,
-    AllowedReadingStatus,
-    AllowedTimingStatus,
-    MethodTypeCompatible,
+from .._methods import BaseTechnique
+from .models._wire import (
+    FirmwareVersionResult,
+    HardwareVersionResult,
+    MeasurementResult,
+    MethodResult,
 )
-from .models._wire import MeasurementResult
 
-AllowedDataValueTypes = Literal[
-    'Index',
-    'CycleIndex',
-    'LevelIndex',
-    'Timestamp',
-    'Frequency',
-    'TimingStatus',
-    'AppliedCurrent',
-    'MeasuredCurrent',
-    'ForwardCurrent',
-    'ReverseCurrent',
-    'ACCurrent',
-    'DCCurrent',
-    'CurrentRange',
-    'CurrentReadingStatus',
-    'ForwardCurrentReadingStatus',
-    'ReverseCurrentReadingStatus',
-    'MeasuredWE2Current',
-    'ForwardWE2Current',
-    'ReverseWE2Current',
-    'ACWE2Current',
-    'DCWE2Current',
-    'WE2CurrentRange',
-    'WE2CurrentReadingStatus',
-    'ForwardWE2CurrentReadingStatus',
-    'ReverseWE2CurrentReadingStatus',
-    'AppliedPotential',
-    'AppliedWE2Potential',
-    'MeasuredPotential',
-    'MeasuredWECEPotential',
-    'ACPotential',
-    'DCPotential',
-    'ACWECEPotential',
-    'DCWECEPotential',
-    'ACRECEPotential',
-    'DCRECEPotential',
-    'PotentialRange',
-    'PotentialReadingStatus',
-    'AuxiliaryPotential',
-    'Charge',
-    'ImpedanceReal',
-    'ImpedanceImaginary',
-    'ImpedanceMagnitude',
-    'ImpedancePhase',
-    'AdmittanceReal',
-    'AdmittanceImaginary',
-    'AdmittanceMagnitude',
-    'CapacitanceReal',
-    'CapacitanceImaginary',
-    'CapacitanceSeries',
-    'ScpValue',
-    'dEdt',
-    'Temperature',
-    'CustomUnit',
-]
+SCHEMA_VERSION = 1
+MANUFACTURER = 'PalmSens'
+TECHNIQUE_ACRONYM = {v.__name__.lower(): k.upper() for k, v in BaseTechnique._registry.items()}
+TECHNIQUE_ACRONYM['methodscriptsandbox'] = 'MS'
 
 
-Converter = Callable[[Any], Any]
+def _to_isodate(v: datetime):
+    """datetime -> '...Z', datetime.min -> None"""
+    if v is None or getattr(v, 'year', 1) <= 1:
+        return None
+    if v.tzinfo is None:
+        v = v.replace(tzinfo=timezone.utc)
+    return v.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
-_CONVERTERS: dict[str, Converter] = {}
+
+def _version(cls: HardwareVersionResult | FirmwareVersionResult) -> str:
+    if isinstance(cls, HardwareVersionResult):
+        parts = cls.Major, cls.Minor, 0
+    else:
+        parts = cls.Major, cls.Minor, cls.Patch
+
+    return '.'.join(str(part) for part in parts)
 
 
-def _converts(value_types: str | list[str]):
-    """Decorator registering a converter for the DataValueType."""
+PARAM_RENAMES = {
+    'PotentialOCP': 'potential_ocp',
+    'MeasureWEPotential': 'measure_we_potential',
+    'BeginPotentialOCP': 'begin_potential_ocp',
+    'EndPotentialOCP': 'end_potential_ocp',
+    'EquilibrationPotentialOCP': 'equilibration_potential_ocp',
+    'MeasureDCCurrent': 'measure_dc_current',
+    'MeasureWECurrent': 'measure_we_current',
+    'PADMode': 'pad_mode',
+    'PotentialDirectCurrentOCP': 'potential_direct_current_ocp',
+    'Vertex1PotentialOCP': 'vertex1_potential_ocp',
+}
 
-    def _wrapped(fn: Converter) -> Converter:
-        if isinstance(value_types, str):
-            value_type = value_types
-            _CONVERTERS[value_type] = fn
+
+PARAM_UNITS = (
+    ('Amplitude', 'V'),
+    ('Charge', 'c'),
+    ('Current', 'a'),
+    ('CurrentRange', 'a'),
+    ('Frequency', 'hz'),
+    ('Potential', 'v'),
+    ('PotentialRange', 'v'),
+    ('ScanRate', 'v_per_s'),
+    ('Time', 's'),
+)
+
+
+CAMEL_PATTERN = re.compile(r'(?<!^)(?=[A-Z])')
+
+
+def _camel_to_snake(name: str) -> str:
+    return CAMEL_PATTERN.sub('_', name).lower()
+
+
+def _build_params(wire: MethodResult) -> dict[str, Any]:
+    attrs = {}
+    for name, raw in wire.Parameters.items():
+        try:
+            new_name = PARAM_RENAMES[name]
+        except KeyError:
+            new_name = _camel_to_snake(name)
+
+        seq = json.loads(raw)
+        if isinstance(seq, list):
+            value = seq[0]
         else:
-            for value_type in value_types:
-                _CONVERTERS[value_type] = fn
-        return fn
-
-    return _wrapped
-
-
-@_converts(['Timestamp'])
-def _(obj: System.TimeSpan) -> float:
-    return obj.TotalSeconds
-
-
-@_converts(['TimingStatus'])
-def _(obj: PSDtos.TimingStatus) -> AllowedTimingStatus:
-    return cast(AllowedTimingStatus, str(obj))
-
-
-@_converts(['CurrentRange'])
-def _(obj: PSData.CurrentRange) -> AllowedCurrentRanges:
-    # Alternative: also has obj.Factor
-    return obj.Value.ToString().lstrip('cr')
-
-
-@_converts(
-    ['CurrentReadingStatus', 'ForwardCurrentReadingStatus', 'ReverseCurrentReadingStatus']
-)
-def _(obj: PSDtos.ReadingStatus) -> AllowedReadingStatus:
-    return cast(AllowedReadingStatus, str(obj))
-
-
-@_converts(
-    [
-        'AppliedPotential',
-        'Charge',
-        'MeasuredCurrent',
-        'AuxiliaryPotential',
-        'ReverseCurrent',
-        'ForwardCurrent',
-    ]
-)
-def _(obj: float) -> float:
-    return obj
-
-
-@_converts(['Index', 'CycleIndex', 'LevelIndex'])
-def _(obj: int) -> int:
-    return obj
-
-
-class DataArray(Sequence[Any]):
-    """
-    A data array holding one measured quantity.
-
-    An indexable sequence of values that all share a common name and unit.
-    """
-
-    __slots__: ClassVar[tuple[str, ...]] = (
-        '_converter',
-        '_inner',
-    )
-    _inner: PSData.LablinkArray
-    _converter: Converter
-
-    def __init__(self):
-        raise TypeError(
-            'DataArray cannot be instantiated directly. Obtain instances through Dataset.arrays().'
-        )
-
-    def __repr__(self) -> str:
-        return (
-            f'{type(self).__name__}(name={self.name}, unit={self.unit}, n_points={len(self)})'
-        )
-
-    @classmethod
-    def _wrap(cls, inner: PSData.LablinkArray) -> Self:
-        obj = cls.__new__(cls)
-        obj._inner = implementation(inner)
-        obj._converter = _CONVERTERS[obj.type]
-        return obj
-
-    def __len__(self) -> int:
-        return self._inner.Count
-
-    @overload
-    def __getitem__(self, index: int) -> Any: ...
-
-    @overload
-    def __getitem__(self, index: slice) -> Sequence[Any]: ...
-
-    @override
-    def __getitem__(self, index):
-        length = len(self)
-        if isinstance(index, slice):
-            return [self._converter(v) for v in self._inner[index]]
-        if not isinstance(index, int):
-            raise TypeError(f'indices must be integers, not {type(index).__name__}')
-        if index >= length or index < -length:
-            raise IndexError('list index out of range')
-
-        return self._converter(self._inner[index % length])
-
-    @property
-    def name(self) -> str:
-        """The name of this data array, same as [type][]."""
-        return self.type
-
-    @property
-    def type(self) -> AllowedDataValueTypes:
-        """The kind of data in this array (e.g. 'Potential')."""
-        return str(self._inner.DataValueType)  # type: ignore
-
-    @property
-    def unit(self) -> str:
-        """The unit of the values in this array (e.g. 'V' or 'A')."""
-        return self._inner.Unit
-
-
-class Dataset(Sequence[DataArray]):
-    """
-    A collection of data arrays.
-
-    An indexable sequence of the [DataArray][] objects that make up a
-    measurement.
-    """
-
-    __slots__: ClassVar[tuple[str, ...]] = ('_inner',)
-    _inner: PSData.LablinkDataSet  # pyright: ignore[reportUninitializedInstanceVariable]
-
-    def __init__(self):
-        raise TypeError(
-            'Dataset cannot be instantiated directly. Obtain instances through other classes.'
-        )
-
-    def __repr__(self) -> str:
-        return f'{type(self).__name__}({self.array_types()})'
-
-    @classmethod
-    def _wrap(cls, inner: PSData.LablinkDataSet) -> Self:
-        obj = cls.__new__(cls)
-        obj._inner = inner
-        return obj
-
-    @override
-    def __len__(self):
-        return self._inner.Count
-
-    @overload
-    def __getitem__(self, index: int) -> DataArray: ...
-
-    @overload
-    def __getitem__(self, index: slice) -> list[DataArray]: ...
-
-    @override
-    def __getitem__(self, index) -> DataArray | list[DataArray]:
-        if isinstance(index, int):
-            if index >= len(self) or index < -len(self):
-                raise IndexError('list index out of range')
-            index = index % len(self)
-            return DataArray._wrap(self._inner[index])
-        else:
-            raise NotImplementedError
-
-    def array_types(self) -> list[str]:
-        """The types of the data arrays in this dataset."""
-        return [array.type for array in self.arrays()]
-
-    def arrays(self) -> list[DataArray]:
-        """The data arrays contained in this dataset."""
-        return [DataArray._wrap(obj) for obj in self._inner]
-
-    def xarray(self) -> xr.Dataset:
-        """
-        Convert this dataset to a xarray Dataset.
-
-        Returns
-        -------
-        xr.Dataset
-            The data of this dataset expressed as an xarray object.
-        """
-        arrays = list(self._inner)
-
-        data_vars = {}
-        coords = {'point': range(len(arrays[0].__implementation__))}
-        attrs: dict[str, Any] = {}
-
-        for array in arrays:
-            array = array.__implementation__
-
-            key = str(array.DataValueType)
-
-            try:
-                converter = _CONVERTERS[key]
-            except KeyError:
-                print(f'{key=}, \n{array.Type=}, \n{array[0]=}, \n{array=}')
-                raise
-
-            data_vars[key] = ('point', [converter(val) for val in array], {'unit': array.Unit})
-
-        return xr.Dataset(data_vars=data_vars, coords=coords, attrs=attrs)
-
-
-class Measurement(Sequence[Dataset]):
-    """
-    Measurement data containing multiple datasets.
-
-    """
-
-    __slots__: ClassVar[tuple[str, ...]] = ('_inner',)
-    _inner: PSData.LablinkMeasurement  # pyright: ignore[reportUninitializedInstanceVariable]
-
-    def __init__(self):
-        raise TypeError(
-            'Measurement cannot be instantiated directly. '
-            'Obtain instances through Session.fetch_measurement() or MeasurementJob.result().'
-        )
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}(name='{self._inner.Method.Name}', timestamp='{self.timestamp}')"
-
-    @classmethod
-    def _wrap(cls, inner: MeasurementResult) -> Self:
-        obj = cls.__new__(cls)
-        obj._inner = inner
-        return obj
-
-    @override
-    def __len__(self):
-        return self._inner.Count
-
-    @overload
-    def __getitem__(self, index: int) -> Dataset: ...
-
-    @overload
-    def __getitem__(self, index: slice) -> Sequence[Dataset]: ...
-
-    @override
-    def __getitem__(self, index):
-        if isinstance(index, int):
-            if index >= len(self) or index < -len(self):
-                raise IndexError('list index out of range')
-            index = index % len(self)
-            return Dataset._wrap(self._inner[index])
-
-        if isinstance(index, slice):
-            raise NotImplementedError
-
-    @property
-    def datasets(self) -> list[Dataset]:
-        """The datasets contained in this measurement."""
-        return [Dataset._wrap(obj) for obj in self._inner]
-
-    @property
-    def guid(self) -> str:
-        """The unique identifier of the measurement."""
-        return str(self._inner.Id)
-
-    @property
-    def serial_number(self) -> str:
-        """The serial number of the instrument used for the measurement."""
-        return self._inner.InstrumentSerial
-
-    @property
-    def method(self) -> MethodTypeCompatible:
-        """The method settings used for this measurement."""
-        return Method._wrap(self._inner.Method).to_settings()
-
-    @property
-    def timestamp(self) -> datetime:
-        """The UTC date and time when the measurement was recorded."""
-        timestamp = self._inner.UtcDateTime
-        return datetime.fromisoformat(
-            timestamp.ToString('s', System.Globalization.CultureInfo.InvariantCulture)
-        )
-
-    @property
-    def is_read_only(self) -> bool:
-        """Whether the measurement data is read-only."""
-        return self._inner.IsReadOnly
-
-    @property
-    def is_finished(self) -> bool:
-        """Whether the measurement has finished."""
-        return self._inner.IsFinished
+            value = seq
+
+        if not isinstance(value, bool) and isinstance(value, (int, float)):
+            for suffix, unit in PARAM_UNITS:
+                if name.endswith(suffix):
+                    new_name = f'{new_name}_{unit}'
+                    break
+
+        param = f'params.{new_name}'
+        attrs[param] = value
+
+    return attrs
+
+
+def build_attrs(wire: MeasurementResult, *, data_origin: str = 'raw') -> dict[str, Any]:
+    """Flatten a PalmSens wire record into Dataset.attrs-ready metadata."""
+    from pypalmsens import __version__ as ps_version
+
+    attrs: dict[str, Any] = {
+        'schema_version': SCHEMA_VERSION,
+        'measurement.data_origin': data_origin,
+        'measurement.id': str(wire.Id),
+        'measurement.name': wire.Name,
+        'measurement.operator': wire.UserName,
+        'measurement.created': _to_isodate(wire.CreatedOn),
+        'measurement.modified': _to_isodate(wire.LastModifiedOn),
+        'measurement.type': TECHNIQUE_ACRONYM[wire.Method.Technique.name.lower()],
+        'software.name': 'PyPalmSens',
+        'software.version': ps_version,
+        'method.id': str(wire.Method.Id),
+        'method.name': wire.Method.Technique.name,
+        # 'method.created_by': wire.Method.UserName,  #  ?
+        'method.created': _to_isodate(wire.Method.CreatedOn),
+        'method.modified': _to_isodate(wire.Method.LastModifiedOn),
+        'instrument.manufacturer': MANUFACTURER,
+        'instrument.serial': wire.Instrument.Serial.Serial,
+        'instrument.model': wire.Instrument.Model.name,
+        'instrument.firmware_version': _version(wire.Instrument.FirmwareVersion),
+        'instrument.firmware_release_date': _to_isodate(
+            wire.Instrument.FirmwareVersion.ReleaseDate
+        ),
+        'instrument.hardware_version': _version(wire.Instrument.HardwareVersion),
+        'instrument.multichannel_index': wire.Instrument.MultiChannelIndex,
+        'instrument.multichannel_group': wire.Instrument.MutliChannelGroupName,
+        'instrument.multichannel_id': wire.Instrument.MultiChannelId,
+    }
+
+    param_attrs = _build_params(wire.Method)
+    attrs.update(param_attrs)
+
+    return attrs

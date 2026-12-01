@@ -71,7 +71,6 @@ RANGE_SIGNALS = {'CurrentRange': 'A', 'PotentialRange': 'V'}
 
 
 def _timing_status(key: str) -> dict[str, Any]:
-
     return {
         'units': '1',
         'long_name': f'{key} timing status bitfield',
@@ -105,6 +104,7 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     'MeasuredPotential': {
         'units': 'V',
         'long_name': 'measured working-electrode potential',
+        'ancillary_variables': 'potential_range potential_reading_status',
     },
     'AppliedCurrent': {
         'units': 'A',
@@ -113,6 +113,7 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     'MeasuredCurrent': {
         'units': 'A',
         'long_name': 'measured cell current',
+        'ancillary_variables': 'timing_status current_range current_reading_status',
     },
     'Current': {
         'units': 'A',
@@ -125,10 +126,12 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     'ForwardCurrent': {
         'units': 'A',
         'long_name': 'current sampled in the forward pulse',
+        'ancillary_variables': 'forward_current_reading_status',
     },
     'ReverseCurrent': {
         'units': 'A',
         'long_name': 'current sampled in the reverse pulse',
+        'ancillary_variables': 'reverse_current_reading_status',
     },
     'Charge': {
         'units': 'C',
@@ -476,6 +479,7 @@ class Session:
 
                 elif array_type == 'Timestamp':
                     data = np.frombuffer(raw, dtype='<i8') * 1e-7
+                    name = 't_rel'
 
                 else:
                     print(f'Unknown data type: {array_type=}')

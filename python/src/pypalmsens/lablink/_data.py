@@ -50,6 +50,7 @@ PARAM_RENAMES = {
     'PADMode': 'pad_mode',
     'PotentialDirectCurrentOCP': 'potential_direct_current_ocp',
     'Vertex1PotentialOCP': 'vertex1_potential_ocp',
+    'Levels': 'level_count',
 }
 
 
@@ -73,28 +74,40 @@ def _camel_to_snake(name: str) -> str:
     return CAMEL_PATTERN.sub('_', name).lower()
 
 
+def _convert_raw(name: str, raw: Any):
+    try:
+        new_name = PARAM_RENAMES[name]
+    except KeyError:
+        new_name = _camel_to_snake(name)
+
+    seq = json.loads(raw)
+    if isinstance(seq, list):
+        value = seq[0]
+    else:
+        value = seq
+
+    if not isinstance(value, bool) and isinstance(value, (int, float)):
+        for suffix, unit in PARAM_UNITS:
+            if name.endswith(suffix):
+                new_name = f'{new_name}_{unit}'
+                break
+
+    return new_name, value
+
+
 def _build_params(wire: MethodResult) -> dict[str, Any]:
     attrs = {}
     for name, raw in wire.Parameters.items():
-        try:
-            new_name = PARAM_RENAMES[name]
-        except KeyError:
-            new_name = _camel_to_snake(name)
-
-        seq = json.loads(raw)
-        if isinstance(seq, list):
-            value = seq[0]
+        if name.startswith('Levels/'):
+            _, index, _, name = name.split('/')
+            prefix = f'params.level.{index}'
         else:
-            value = seq
+            prefix = 'params'
 
-        if not isinstance(value, bool) and isinstance(value, (int, float)):
-            for suffix, unit in PARAM_UNITS:
-                if name.endswith(suffix):
-                    new_name = f'{new_name}_{unit}'
-                    break
-
-        param = f'params.{new_name}'
-        attrs[param] = value
+        new_name, value = _convert_raw(name, raw)
+        if value is not None:
+            param = f'{prefix}.{new_name}'
+            attrs[param] = value
 
     return attrs
 
@@ -109,8 +122,8 @@ def build_attrs(wire: MeasurementResult, *, data_origin: str = 'raw') -> dict[st
         'measurement.id': str(wire.Id),
         'measurement.name': wire.Name,
         'measurement.operator': wire.UserName,
-        'measurement.created': _to_isodate(wire.CreatedOn),
-        'measurement.modified': _to_isodate(wire.LastModifiedOn),
+        'measurement.created': _to_isodate(wire.CreatedOn) or '',
+        'measurement.modified': _to_isodate(wire.LastModifiedOn) or '',
         'measurement.type': TECHNIQUE_ACRONYM[wire.Method.Technique.name.lower()],
         'software.name': 'PyPalmSens',
         'software.version': ps_version,
@@ -125,11 +138,12 @@ def build_attrs(wire: MeasurementResult, *, data_origin: str = 'raw') -> dict[st
         'instrument.firmware_version': _version(wire.Instrument.FirmwareVersion),
         'instrument.firmware_release_date': _to_isodate(
             wire.Instrument.FirmwareVersion.ReleaseDate
-        ),
+        )
+        or '',
         'instrument.hardware_version': _version(wire.Instrument.HardwareVersion),
         'instrument.multichannel_index': wire.Instrument.MultiChannelIndex,
-        'instrument.multichannel_group': wire.Instrument.MutliChannelGroupName,
-        'instrument.multichannel_id': wire.Instrument.MultiChannelId,
+        'instrument.multichannel_group': wire.Instrument.MutliChannelGroupName or '',
+        'instrument.multichannel_id': wire.Instrument.MultiChannelId or '',
     }
 
     param_attrs = _build_params(wire.Method)

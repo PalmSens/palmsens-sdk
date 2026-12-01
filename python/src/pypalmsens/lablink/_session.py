@@ -12,13 +12,11 @@ from collections.abc import Sequence
 from typing import Any, Self
 
 import numpy as np
-import pandas as pd
 import xarray as xr
-
-from pypalmsens.lablink._data import build_attrs
 
 from ..types import MethodTypeCompatible
 from ._client import HttpClient
+from ._data import _camel_to_snake, build_attrs
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
 from ._measurement import Measurement, MeasurementJob
 from .models import LablinkInfo
@@ -70,6 +68,157 @@ STATUS_SIGNALS = {
 }
 INDEX_SIGNALS = {'Index', 'CycleIndex', 'LevelIndex'}
 RANGE_SIGNALS = {'CurrentRange': 'A', 'PotentialRange': 'V'}
+
+
+def _timing_status(key: str) -> dict[str, Any]:
+
+    return {
+        'units': '1',
+        'long_name': f'{key} timing status bitfield',
+        'flag_values': [0, 1, 2],
+        'flag_meanings': 'Unknown OK OverStep',
+        'comment': 'raw bitfield, not a scalar: decode bitwise before use',
+    }
+
+
+def _reading_status(key: str) -> dict[str, Any]:
+    return {
+        'units': '1',
+        'long_name': f'{key} reading status bitfield',
+        'flag_values': [0, 1, 2, 4],
+        'flag_meanings': 'OK Overload Underload OverloadWarning',
+        'comment': 'raw bitfield, not a scalar: decode bitwise before use',
+    }
+
+
+SMALL = '1'
+
+SIGNAL_METADATA: dict[str, dict[str, str]] = {
+    # Ranges
+    'CurrentRange': {'units': 'A', 'long_name': 'current range for measured current'},
+    'PotentialRange': {'units': 'V', 'long_name': 'potential range for measured potential'},
+    # DC signals
+    'AppliedPotential': {
+        'units': 'V',
+        'long_name': 'applied working-electrode potential',
+    },
+    'MeasuredPotential': {
+        'units': 'V',
+        'long_name': 'measured working-electrode potential',
+    },
+    'AppliedCurrent': {
+        'units': 'A',
+        'long_name': 'applied current',
+    },
+    'MeasuredCurrent': {
+        'units': 'A',
+        'long_name': 'measured cell current',
+    },
+    'Current': {
+        'units': 'A',
+        'long_name': 'measured cell current',
+    },
+    'AuxiliaryPotential': {
+        'units': 'V',
+        'long_name': 'auxiliary input potential',
+    },
+    'ForwardCurrent': {
+        'units': 'A',
+        'long_name': 'current sampled in the forward pulse',
+    },
+    'ReverseCurrent': {
+        'units': 'A',
+        'long_name': 'current sampled in the reverse pulse',
+    },
+    'Charge': {
+        'units': 'C',
+        'long_name': 'accumulated charge',
+    },
+    # AC / EIS signals
+    'Frequency': {
+        'units': 'Hz',
+        'long_name': 'excitation frequency',
+    },
+    'ACPotential': {
+        'units': 'V',
+        'long_name': 'AC excitation potential amplitude',
+    },
+    'ACCurrent': {
+        'units': 'A',
+        'long_name': 'AC current response amplitude',
+    },
+    'ImpedanceMagnitude': {
+        'units': 'ohm',
+        'long_name': 'impedance magnitude |Z|',
+    },
+    'ImpedanceReal': {
+        'units': 'ohm',
+        'long_name': 'real part of impedance',
+    },
+    'ImpedanceImaginary': {
+        'units': 'ohm',
+        'long_name': 'imaginary part of impedance',
+    },
+    'ImpedancePhase': {
+        'units': 'degree',
+        'long_name': 'impedance phase angle',
+    },
+    'AdmittanceMagnitude': {
+        'units': 'S',
+        'long_name': 'admittance magnitude |Y|',
+    },
+    'AdmittanceReal': {
+        'units': 'S',
+        'long_name': 'real part of admittance',
+    },
+    'AdmittanceImaginary': {
+        'units': 'S',
+        'long_name': 'imaginary part of admittance',
+    },
+    'CapacitanceReal': {
+        'units': 'F',
+        'long_name': 'real part of capacitance',
+    },
+    'CapacitanceImaginary': {
+        'units': 'F',
+        'long_name': 'imaginary part of capacitance',
+    },
+    'CapacitanceSeries': {
+        'units': 'F',
+        'long_name': 'series capacitance',
+    },
+    # status
+    'TimingStatus': {
+        **_timing_status('timing'),
+    },
+    'CurrentReadingStatus': {
+        **_reading_status('current'),
+    },
+    'PotentialReadingStatus': {
+        **_reading_status('potential'),
+    },
+    'ForwardCurrentReadingStatus': {
+        **_reading_status('forward-current'),
+    },
+    'ReverseCurrentReadingStatus': {
+        **_reading_status('reverse-current'),
+    },
+    # index
+    'Index': {
+        'units': SMALL,
+        'long_name': 'sample index',
+    },
+    'CycleIndex': {
+        'units': SMALL,
+        'long_name': 'scan cycle index',
+    },
+    'LevelIndex': {
+        'units': SMALL,
+        'long_name': 'step-program level index',
+    },
+    # other
+    'Timestamp': {'units': 's', 'long_name': 'timestamp'},
+}
 
 
 class Session:
@@ -284,18 +433,33 @@ class Session:
 
         datasets = []
 
-        for dataset in raw_info.RawDataSets:
+        self._datasets = []
+        self._dataarrays = []
+
+        for raw_dataset in raw_info.RawDataSets:
+            self._datasets.append(raw_dataset)
+
+            n_points = raw_dataset.PointCount
+            dataset_id = str(raw_dataset.DataSetId)
+
+            dataset_attrs: dict[str, Any] = {
+                'dataset.id': dataset_id,
+                'dataset.n_points': n_points,
+            }
+
             data_vars = {}
-            attrs: dict[str, Any] = {}
 
-            dataset_id = dataset.DataSetId
+            for raw_array in raw_dataset.DataArrays:
+                self._dataarrays.append(raw_array)
 
-            for array in dataset.DataArrays:
-                array_type = array.DataValueType.name
-                values_id = array.DataValuesId
+                array_type = raw_array.DataValueType.name
+                values_id = raw_array.DataValuesId
 
                 response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')
                 raw = response.content
+
+                array_attrs = SIGNAL_METADATA.get(array_type, {})
+                name = _camel_to_snake(array_type)
 
                 if array_type in RANGE_SIGNALS:
                     pairs = np.frombuffer(raw, dtype='<i4').reshape(-1, 2)
@@ -319,20 +483,23 @@ class Session:
                     print('  hex:', response.content[:32].hex())
                     continue
 
-                data_vars[array_type] = ('point', data, {'unit': '...'})
+                data_vars[name] = ('point', data, array_attrs)
 
-            coords = {'point': range(len(data))}
-
-            ds = xr.Dataset(data_vars=data_vars, coords=coords, attrs=attrs)
+            ds = xr.Dataset(
+                data_vars=data_vars,
+                coords={'point': np.arange(n_points)},
+                attrs=dataset_attrs,
+            )
             datasets.append(ds)
 
         if len(datasets) > 1:
-            data = xr.concat(datasets, pd.Index(len(datasets), name='new_dim'))
+            dt = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
+            dt.attrs.update(root_attrs)
+            return dt
         else:
-            data = datasets[0]
-            data.attrs = root_attrs
-
-        return data
+            [ds] = datasets
+            ds.attrs.update(root_attrs)
+            return ds
 
     async def start_measurement(
         self, instruments: Sequence[InstrumentClaim], *, method: MethodTypeCompatible

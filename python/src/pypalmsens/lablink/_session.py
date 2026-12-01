@@ -9,6 +9,7 @@ they can be released together.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, Self
 
 import numpy as np
@@ -89,8 +90,6 @@ def _reading_status(key: str) -> dict[str, Any]:
         'comment': 'raw bitfield, not a scalar: decode bitwise before use',
     }
 
-
-SMALL = '1'
 
 SIGNAL_METADATA: dict[str, dict[str, str]] = {
     # Ranges
@@ -208,20 +207,100 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     },
     # index
     'Index': {
-        'units': SMALL,
+        'units': '1',
         'long_name': 'sample index',
     },
     'CycleIndex': {
-        'units': SMALL,
+        'units': '1',
         'long_name': 'scan cycle index',
     },
     'LevelIndex': {
-        'units': SMALL,
+        'units': '1',
         'long_name': 'step-program level index',
     },
     # other
     'Timestamp': {'units': 's', 'long_name': 'timestamp'},
 }
+
+
+@dataclass(frozen=True)
+class Axis:
+    # dimension to promote to
+    dim: str
+    # variable holding it
+    source: str | None = None
+    # outer dims, outermost first
+    extra_dims: tuple[str, ...] = ()
+    # ascending rewrite needed
+    sort: bool = False
+
+
+AXIS_POLICY: dict[str, Axis] = {
+    # sweep: potential is monotonic, promote directly
+    'LSV': Axis('potential', 'applied_potential'),
+    'DPV': Axis('potential', 'applied_potential'),
+    'SWV': Axis('potential', 'applied_potential'),
+    'NPV': Axis('potential', 'applied_potential'),
+    'ACV': Axis('potential', 'applied_potential'),  # frequency is a scalar param
+    # sweep: current
+    'LSP': Axis('current', 'applied_current'),
+    # time
+    'AD': Axis('t_rel', 't_rel'),
+    'FAM': Axis('t_rel', 't_rel'),
+    'POT': Axis('t_rel', 't_rel'),
+    'OCP': Axis('t_rel', 't_rel'),
+    'SCP': Axis('t_rel', 't_rel'),
+    'CC': Axis('t_rel', 't_rel'),
+    'PAD': Axis('t_rel', 't_rel'),
+    'MPAD': Axis('t_rel', 't_rel'),
+    'MA': Axis('t_rel', 't_rel', extra_dims=()),  # + level_index coord
+    'MP': Axis('t_rel', 't_rel'),
+    'MM': Axis('t_rel', 't_rel'),  # + stage_index coord
+    # frequency
+    'EIS': Axis('frequency', 'frequency', sort=True),
+    'GIS': Axis('frequency', 'frequency', sort=True),
+    'FIS': Axis('frequency', 'frequency', sort=True),
+    'FGIS': Axis('frequency', 'frequency', sort=True),
+    # monotonicity fails: keep point, attach coordinate only ----------
+    'CV': Axis('point', 'applied_potential'),  # + scan dim
+    'FCV': Axis('point', 'applied_potential'),
+    'MS': Axis('point', 'point'),
+}
+
+
+def _is_monotonic(v) -> bool:
+    d = np.diff(v.astype(float))
+    return bool((d > 0).all() or (d < 0).all())
+
+
+def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
+    """Attach the physical axis as a coordinate and, where legal, a dimension."""
+    policy = AXIS_POLICY.get(technique_id)
+    if policy is None:
+        print('no axis policy for technique %r; leaving point', technique_id)
+        return ds
+
+    src = policy.source
+    if src and src not in ds.coords and src in ds.data_vars:
+        ds = ds.assign_coords({src: ds[src]})  # coord, not a second column
+
+    if policy.dim == 'point':
+        return ds  # coordinate-only technique
+
+    if src is None or src not in ds.coords:
+        print('%s: axis source %r missing', technique_id, src)
+        return ds
+
+    values = ds[src].values
+    if not _is_monotonic(values):
+        print('%s: %r not monotonic; keeping point', technique_id, src)
+        return ds
+
+    ds = ds.swap_dims({'point': src})
+    if policy.sort:
+        ds = ds.sortby(src)
+
+    return ds
 
 
 class Session:
@@ -433,6 +512,7 @@ class Session:
 
         raw_info = await self._get_measurement_info(ref)
         root_attrs = build_attrs(raw_info)
+        technique_id = root_attrs['measurement.type']
 
         datasets = []
 
@@ -494,6 +574,8 @@ class Session:
                 coords={'point': np.arange(n_points)},
                 attrs=dataset_attrs,
             )
+            ds = promote(ds, technique_id=technique_id)
+
             datasets.append(ds)
 
         if len(datasets) > 1:

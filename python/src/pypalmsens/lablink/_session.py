@@ -8,6 +8,7 @@ they can be released together.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from typing import Any, Self
@@ -15,7 +16,7 @@ from typing import Any, Self
 import numpy as np
 import xarray as xr
 
-from pypalmsens.lablink._reader import _same_signals
+from pypalmsens.lablink._reader import _same_signals, promote, RawDatasetReader
 
 from ..types import MethodTypeCompatible
 from ._client import HttpClient
@@ -246,12 +247,12 @@ class Session:
         root_attrs = build_attrs(raw_info)
         technique_id = root_attrs['measurement.type']
 
-        datasets = await read(
-            client=self._http, technique_id=technique_id, raw_datasets=raw_info.RawDataSets
-        )
+        datasets = await read(client=self._http, raw_datasets=raw_info.RawDataSets)
 
-        # reader = _MeasurementReader(self._http, technique_id)
-        # datasets = await asyncio.gather(*(reader.dataset(rd) for rd in raw_info.RawDataSets))
+        # reader = RawDatasetReader(self._http)
+        # datasets = await asyncio.gather(*(reader.dataset(raw) for raw in raw_info.RawDataSets))
+
+        datasets = [promote(ds, technique_id=technique_id) for ds in datasets]
 
         if not datasets:
             logger.warning('measurement %r has no RawDataSets', ref)
@@ -261,8 +262,6 @@ class Session:
             ds = datasets[0]
             ds.attrs.update(root_attrs)
             return ds
-
-        print('nsrt')
 
         if _same_signals(datasets):
             ds = xr.concat(
@@ -280,6 +279,7 @@ class Session:
         tree = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
         tree.attrs.update(root_attrs)
         return tree
+
 
     async def start_measurement(
         self, instruments: Sequence[InstrumentClaim], *, method: MethodTypeCompatible

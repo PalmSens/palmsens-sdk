@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pypalmsens.lablink.models._wire import RawDataSetResult
+from pypalmsens.lablink._client import HttpClient
 from dataclasses import dataclass
 from typing import Any
 
@@ -414,8 +416,130 @@ def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
     return ds.sortby(src) if policy.sort else ds
 
 
-async def read(client, technique_id, raw_datasets):
+class RawDatasetReader:
+    def __init__(self, http: HttpClient):
+        self._http = http
 
+    async def _fetch(self, dataset_id: str, values_id: int):
+        response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')
+        return response.content
+
+    async def array(self, data: bytes) -> xr.DataArray:
+        ...
+
+    async def dataset(self, raw: RawDataSetResult) -> xr.Dataset:
+        ...
+
+
+
+POINT = 'point'
+
+
+def _decode_ranges(raw: bytes) -> np.ndarray:
+    return _decode_range(np.frombuffer(raw, dtype='<i4').reshape(-1, 2))
+
+
+def _decode_f8(raw: bytes) -> np.ndarray:
+    return np.frombuffer(raw, dtype='<f8')       # explicit LE, not native '=f8'
+
+
+def _decode_status(raw: bytes) -> np.ndarray:
+    return np.frombuffer(raw, dtype='i1')
+
+
+def _decode_i4(raw: bytes) -> np.ndarray:
+    return np.frombuffer(raw, dtype='<i4')
+
+
+def _decode_timestamp(raw: bytes) -> np.ndarray:
+    return np.frombuffer(raw, dtype='<i8') * 1e-7
+
+
+DECODERS: dict[str, Callable[[bytes], np.ndarray]] = {
+    **{t: _decode_ranges for t in RANGE_SIGNALS},
+    **{t: _decode_f8 for t in FLOAT64_SIGNALS},
+    **{t: _decode_status for t in STATUS_SIGNALS},
+    **{t: _decode_i4 for t in INDEX_SIGNALS},
+    'Timestamp': _decode_timestamp,
+}
+
+
+
+class _RawDatasetReader:
+    """Fetch and decode the raw datasets of one measurement.
+
+    Knows wire encodings and nothing about techniques; returns flat
+    ``(point,)`` Datasets for a later promote step to shape.
+    """
+
+    def __init__(self, http) -> None:
+        self._http = http
+
+    async def _fetch(self, dataset_id: str, values_id: int) -> bytes:
+        response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')
+        response.raise_for_status()
+        return response.content
+
+    async def _array(
+        self, dataset_id: str, raw_array
+    ) -> tuple[str, np.ndarray, dict[str, Any]] | None:
+        array_type = raw_array.DataValueType.name
+
+        decoder = DECODERS.get(array_type)
+        if decoder is None:
+            logger.warning(
+                'unhandled DataValueType %r (dataset %s, values_id %s)',
+                array_type, dataset_id, raw_array.DataValuesId,
+            )
+            return None
+
+        raw = await self._fetch(dataset_id, raw_array.DataValuesId)
+        try:
+            data = decoder(raw)
+        except ValueError as exc:
+            logger.warning(
+                'cannot decode %r (dataset %s, %d bytes): %s',
+                array_type, dataset_id, len(raw), exc,
+            )
+            return None
+
+        name = ARRAY_NAMES.get(array_type) or _camel_to_snake(array_type)
+        attrs = dict(SIGNAL_METADATA.get(array_type, {}))
+        return name, data, attrs
+
+    async def dataset(self, raw_dataset) -> xr.Dataset:
+        dataset_id = str(raw_dataset.DataSetId)
+
+        results = await asyncio.gather(*(
+            self._array(dataset_id, ra) for ra in raw_dataset.DataArrays
+        ))
+
+        data_vars: dict[str, tuple] = {}
+        lengths: dict[str, int] = {}
+        for result in results:
+            if result is None:
+                continue
+            name, data, attrs = result
+            if name in data_vars:
+                logger.warning(
+                    '%s: duplicate signal name %r; keeping the first array', dataset_id, name
+                )
+                continue
+            data_vars[name] = (POINT, data, attrs)
+            lengths[name] = int(data.size)
+
+        n_points = self._resolve_n_points(dataset_id, lengths, raw_dataset)
+        if n_points == 0:
+            logger.warning('%s: no decodable arrays', dataset_id)
+
+        return xr.Dataset(
+            data_vars=data_vars,
+            coords={POINT: np.arange(n_points)},
+            attrs={'dataset.id': dataset_id, 'dataset.n_points': n_points},
+        )
+
+
+async def read(client: HttpClient, raw_datasets: list[RawDataSetResult]):
     datasets = []
 
     for raw_dataset in raw_datasets:
@@ -468,8 +592,6 @@ async def read(client, technique_id, raw_datasets):
             coords={'point': np.arange(n_points)},
             attrs=dataset_attrs,
         )
-        ds = promote(ds, technique_id=technique_id)
-
         datasets.append(ds)
 
     return datasets

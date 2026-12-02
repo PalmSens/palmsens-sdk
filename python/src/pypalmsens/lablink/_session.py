@@ -74,20 +74,21 @@ RANGE_SIGNALS = {'CurrentRange': 'A', 'PotentialRange': 'V'}
 def _timing_status() -> dict[str, Any]:
     return {
         'units': '1',
-        'long_name': 'timing status flag',
+        'long_name': 'timing status',
         'flag_values': [0, 1, 2],
         'flag_meanings': 'Unknown OK OverStep',
-        'comment': 'integer flag: decode before use',
+        'comment': 'integer flag, applies to all current/potential readings',
     }
 
 
 def _reading_status(key: str) -> dict[str, Any]:
+    key = key.replace('_', ' ')
     return {
         'units': '1',
-        'long_name': f'{key} reading status flag',
+        'long_name': f'{key} reading status',
         'flag_values': [0, 1, 2, 4],
         'flag_meanings': 'OK Overload Underload OverloadWarning',
-        'comment': 'integer flag: decode before use',
+        'comment': 'integer flag',
     }
 
 
@@ -95,166 +96,222 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     # Ranges
     'CurrentRange': {
         'units': 'A',
-        'long_name': 'current range for the WE1 current measurement',
+        'long_name': 'WE1 current range',
+        'comment': 'range in effect for the WE1 current measurement',
     },
     'PotentialRange': {
         'units': 'V',
-        'long_name': 'potential range for the WE1 potential measurement',
+        'long_name': 'WE1 potential range',
+        'comment': 'range in effect for the WE1 potential measurement',
     },
     'WE2CurrentRange': {
         'units': 'A',
-        'long_name': 'current range for the WE2 (bipot) current measurement',
+        'long_name': 'WE2 current range',
+        'comment': 'range in effect for the WE2 (bipot) current measurement',
     },
     # WE1: applied / measured
     'AppliedPotential': {
         'units': 'V',
-        'long_name': 'applied potential, WE1 vs RE',
+        'long_name': 'applied potential at WE1',
+        'comment': 'WE1 vs RE',
     },
     'MeasuredPotential': {
         'units': 'V',
-        'long_name': 'measured potential, WE1 vs RE',
+        'long_name': 'measured potential at WE1',
         'ancillary_variables': 'potential_range potential_reading_flag timing_flag',
+        'comment': 'WE1 vs RE',
     },
     'MeasuredWECEPotential': {
         'units': 'V',
-        'long_name': 'measured cell potential, WE1 vs CE (full cell)',
+        'long_name': 'measured cell potential',
+        'comment': 'WE1 vs CE, full cell',
     },
     'AppliedCurrent': {
         'units': 'A',
-        'long_name': 'applied current at WE1 (galvanostatic)',
+        'long_name': 'applied current at WE1',
+        'comment': 'galvanostatic; not available with multiple WEs',
     },
     'MeasuredCurrent': {
         'units': 'A',
-        'long_name': 'measured current at WE1 (for SWV/DPV this is the difference current)',
+        'long_name': 'measured current at WE1',
         'ancillary_variables': 'current_range current_reading_flag timing_flag',
+        'comment': 'for SWV/DPV this is the difference current',
     },
     'ForwardCurrent': {
         'units': 'A',
-        'long_name': 'current measured in the forward pulse at WE1',
+        'long_name': 'forward-pulse current at WE1',
         'ancillary_variables': 'forward_current_reading_flag timing_flag',
     },
     'ReverseCurrent': {
         'units': 'A',
-        'long_name': 'current measured in the reverse pulse at WE1',
+        'long_name': 'reverse-pulse current at WE1',
         'ancillary_variables': 'reverse_current_reading_flag timing_flag',
     },
     'AuxiliaryPotential': {
         'units': 'V',
-        'long_name': 'potential at the auxiliary (second) analog input',
+        'long_name': 'auxiliary potential',
+        'comment': 'potential at the auxiliary (second) analog input',
     },
     # WE2 (bipot)
     'AppliedWE2Potential': {
         'units': 'V',
-        'long_name': 'applied potential, WE2 vs RE',
+        'long_name': 'applied potential at WE2',
+        'comment': 'WE2 vs RE',
     },
     'MeasuredWE2Current': {
         'units': 'A',
-        'long_name': 'measured current at the WE2 (bipot) electrode',
+        'long_name': 'measured current at WE2',
         'ancillary_variables': 'we2_current_range we2_current_reading_flag timing_flag',
+        'comment': 'bipot electrode',
     },
     'ForwardWE2Current': {
         'units': 'A',
-        'long_name': 'current measured in the forward pulse at WE2',
+        'long_name': 'forward-pulse current at WE2',
         'ancillary_variables': 'forward_we2_current_reading_flag timing_flag',
     },
     'ReverseWE2Current': {
         'units': 'A',
-        'long_name': 'current measured in the reverse pulse at WE2',
+        'long_name': 'reverse-pulse current at WE2',
         'ancillary_variables': 'reverse_we2_current_reading_flag timing_flag',
     },
     'ACWE2Current': {
         'units': 'A',
-        'long_name': 'AC current response at WE2 (EIS, bipot)',
+        'long_name': 'AC current at WE2',
+        'comment': 'EIS, bipot',
     },
     'DCWE2Current': {
         'units': 'A',
-        'long_name': 'DC current at WE2 during EIS (bipot)',
+        'long_name': 'DC current at WE2',
+        'comment': 'EIS, bipot',
     },
     # nexus-only cell potentials
     'ACWECEPotential': {
         'units': 'V',
-        'long_name': 'AC potential across the full cell, WE1 vs CE',
+        'long_name': 'AC full-cell potential',
+        'comment': 'WE1 vs CE',
     },
     'DCWECEPotential': {
         'units': 'V',
-        'long_name': 'DC potential across the full cell, WE1 vs CE',
+        'long_name': 'DC full-cell potential',
+        'comment': 'WE1 vs CE',
     },
     'ACRECEPotential': {
         'units': 'V',
-        'long_name': 'AC potential across the half cell, RE vs CE',
+        'long_name': 'AC half-cell potential',
+        'comment': 'RE vs CE',
     },
     'DCRECEPotential': {
         'units': 'V',
-        'long_name': 'DC potential across the half cell, RE vs CE',
+        'long_name': 'DC half-cell potential',
+        'comment': 'RE vs CE',
     },
     # charge
     'Charge': {
         'units': 'C',
-        'long_name': 'charge passed during the current step or segment',
-        'comment': 'see accumulated_charge for the cumulative total',
+        'long_name': 'charge',
+        'comment': 'charge passed during the current step or segment',
     },
     'AccumulatedCharge': {
         'units': 'C',
-        'long_name': 'cumulative charge since the start of the measurement',
+        'long_name': 'accumulated charge',
+        'comment': 'since the start of the measurement',
     },
     'ChargeCapacity': {
         'units': 'C',
-        'long_name': 'charge capacity of the current cycle',
+        'long_name': 'charge capacity',
+        'comment': 'of the current cycle',
     },
     'DischargeCapacity': {
         'units': 'C',
-        'long_name': 'discharge capacity of the current cycle',
+        'long_name': 'discharge capacity',
+        'comment': 'of the current cycle',
     },
     # AC / EIS signals
     'Frequency': {
         'units': 'Hz',
-        'long_name': 'excitation frequency',
+        'long_name': 'frequency',
     },
     'ACPotential': {
         'units': 'V',
-        'long_name': 'applied AC excitation potential (RMS amplitude)',
+        'long_name': 'AC excitation potential',
+        'comment': 'applied, RMS amplitude',
     },
     'ACCurrent': {
         'units': 'A',
-        'long_name': 'applied AC excitation current (RMS amplitude)',
+        'long_name': 'AC excitation current',
+        'comment': 'applied, RMS amplitude',
     },
     # EIS responses
-    'ImpedanceMagnitude': {'units': 'ohm', 'long_name': 'impedance magnitude |Z|'},
-    'ImpedanceReal': {'units': 'ohm', 'long_name': 'real part of impedance'},
-    'ImpedanceImaginary': {'units': 'ohm', 'long_name': 'imaginary part of impedance'},
-    'ImpedancePhase': {'units': 'degree', 'long_name': 'impedance phase angle'},
-    'AdmittanceMagnitude': {'units': 'S', 'long_name': 'admittance magnitude |Y|'},
-    'AdmittanceReal': {'units': 'S', 'long_name': 'real part of admittance'},
-    'AdmittanceImaginary': {'units': 'S', 'long_name': 'imaginary part of admittance'},
-    'CapacitanceReal': {'units': 'F', 'long_name': 'real part of capacitance'},
-    'CapacitanceImaginary': {'units': 'F', 'long_name': 'imaginary part of capacitance'},
-    'CapacitanceSeries': {'units': 'F', 'long_name': 'series capacitance (series RC model)'},
+    'ImpedanceMagnitude': {
+        'units': 'ohm',
+        'long_name': 'impedance magnitude',
+        'comment': '|Z|',
+    },
+    'ImpedanceReal': {
+        'units': 'ohm',
+        'long_name': 'real impedance',
+        'comment': "Z'",
+    },
+    'ImpedanceImaginary': {
+        'units': 'ohm',
+        'long_name': 'imaginary impedance',
+        'comment': "Z'', check sign convention before plotting -Z''",
+    },
+    'ImpedancePhase': {
+        'units': 'degree',
+        'long_name': 'impedance phase',
+        'comment': 'phase angle of Z',
+    },
+    'AdmittanceMagnitude': {
+        'units': 'S',
+        'long_name': 'admittance magnitude',
+        'comment': '|Y|',
+    },
+    'AdmittanceReal': {
+        'units': 'S',
+        'long_name': 'real admittance',
+        'comment': "Y'",
+    },
+    'AdmittanceImaginary': {
+        'units': 'S',
+        'long_name': 'imaginary admittance',
+        'comment': "Y''",
+    },
+    'CapacitanceReal': {'units': 'F', 'long_name': 'real capacitance'},
+    'CapacitanceImaginary': {'units': 'F', 'long_name': 'imaginary capacitance'},
+    'CapacitanceSeries': {
+        'units': 'F',
+        'long_name': 'series capacitance',
+        'comment': 'series RC model',
+    },
     # derivatives / technique-specific
     'ScpValue': {
         'units': 's/V',
-        'long_name': 'inverse derivative of potential, dt/dE (stripping chronopotentiometry)',
+        'long_name': 'dt/dE',
+        'comment': 'inverse derivative of potential, stripping chronopotentiometry',
     },
     'dEdt': {
         'units': 'V/s',
-        'long_name': 'derivative of potential with respect to time, dE/dt',
+        'long_name': 'dE/dt',
     },
     # efficiencies
     'CoulombicEfficiency': {
-        'units': 'percent',
+        'units': '%',
         'long_name': 'coulombic efficiency',
     },
     'EnergyEfficiency': {
-        'units': 'percent',
+        'units': '%',
         'long_name': 'energy efficiency',
     },
     'VoltageEfficiency': {
-        'units': 'percent',
+        'units': '%',
         'long_name': 'voltage efficiency',
     },
     # custom
     'Temperature': {
-        'units': 'degree_Celsius',
-        'long_name': 'measured (cell) temperature',
+        'units': 'degC',
+        'long_name': 'cell temperature',
+        'comment': 'measured',
     },
     # status
     'TimingStatus': _timing_status(),
@@ -266,13 +323,17 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     'ForwardWE2CurrentReadingStatus': _reading_status('forward_we2_current'),
     'ReverseWE2CurrentReadingStatus': _reading_status('reverse_we2_current'),
     # index
-    'CycleIndex': {'units': '1', 'long_name': 'measurement cycle index'},
+    'CycleIndex': {'units': '1', 'long_name': 'cycle'},
     'Index': {'units': '1', 'long_name': 'sample index'},
-    'LevelIndex': {'units': '1', 'long_name': 'multi-step level index'},
-    'ScanIndex': {'units': '1', 'long_name': 'scan index within the measurement'},
-    'StageIndex': {'units': '1', 'long_name': 'mixed-mode stage index'},
+    'LevelIndex': {'units': '1', 'long_name': 'step level'},
+    'ScanIndex': {'units': '1', 'long_name': 'scan'},
+    'StageIndex': {'units': '1', 'long_name': 'stage'},
     # time
-    'Timestamp': {'units': 's', 'long_name': 'elapsed time since measurement start'},
+    'Timestamp': {
+        'units': 's',
+        'long_name': 'elapsed time',
+        'comment': 'relative to the start of the measurement',
+    },
 }
 
 ARRAY_NAMES = {

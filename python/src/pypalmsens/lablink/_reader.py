@@ -1,6 +1,420 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import xarray as xr
+
+from ._data import _camel_to_snake
 
 
-def read(client, technique_id, raw_datasets):
+def _decode_range(pairs: np.ndarray) -> np.ndarray:
+    """(mantissa, exponent) int32 pairs -> physical value: (500, -3) -> 0.5."""
+    return pairs[:, 0].astype(np.float64) * np.power(10.0, pairs[:, 1].astype(np.int64))
+
+
+FLOAT64_SIGNALS = {
+    'AppliedPotential',
+    'MeasuredPotential',
+    'AppliedCurrent',
+    'MeasuredCurrent',
+    'AuxiliaryPotential',
+    'ReverseCurrent',
+    'ForwardCurrent',
+    'Charge',
+    'Frequency',
+    'ACPotential',
+    'ACCurrent',
+    'ImpedanceMagnitude',
+    'ImpedanceReal',
+    'ImpedanceImaginary',
+    'ImpedancePhase',
+    'AdmittanceMagnitude',
+    'AdmittanceReal',
+    'AdmittanceImaginary',
+    'CapacitanceReal',
+    'CapacitanceImaginary',
+    'CapacitanceSeries',
+}
+STATUS_SIGNALS = {
+    'TimingStatus',
+    'CurrentReadingStatus',
+    'PotentialReadingStatus',
+    'ForwardCurrentReadingStatus',
+    'ReverseCurrentReadingStatus',
+}
+INDEX_SIGNALS = {'Index', 'CycleIndex', 'LevelIndex'}
+RANGE_SIGNALS = {'CurrentRange': 'A', 'PotentialRange': 'V'}
+
+
+def _timing_status() -> dict[str, Any]:
+    return {
+        'units': '1',
+        'long_name': 'timing status',
+        'flag_values': [0, 1, 2],
+        'flag_meanings': 'Unknown OK OverStep',
+        'comment': 'integer flag, applies to all current/potential readings',
+    }
+
+
+def _reading_status(key: str) -> dict[str, Any]:
+    key = key.replace('_', ' ')
+    return {
+        'units': '1',
+        'long_name': f'{key} reading status',
+        'flag_values': [0, 1, 2, 4],
+        'flag_meanings': 'OK Overload Underload OverloadWarning',
+        'comment': 'integer flag',
+    }
+
+
+SIGNAL_METADATA: dict[str, dict[str, str]] = {
+    # Ranges
+    'CurrentRange': {
+        'units': 'A',
+        'long_name': 'WE1 current range',
+        'comment': 'range in effect for the WE1 current measurement',
+    },
+    'PotentialRange': {
+        'units': 'V',
+        'long_name': 'WE1 potential range',
+        'comment': 'range in effect for the WE1 potential measurement',
+    },
+    'WE2CurrentRange': {
+        'units': 'A',
+        'long_name': 'WE2 current range',
+        'comment': 'range in effect for the WE2 (bipot) current measurement',
+    },
+    # WE1: applied / measured
+    'AppliedPotential': {
+        'units': 'V',
+        'long_name': 'applied potential at WE1',
+        'comment': 'WE1 vs RE',
+    },
+    'MeasuredPotential': {
+        'units': 'V',
+        'long_name': 'measured potential at WE1',
+        'ancillary_variables': 'potential_range potential_reading_flag timing_flag',
+        'comment': 'WE1 vs RE',
+    },
+    'MeasuredWECEPotential': {
+        'units': 'V',
+        'long_name': 'measured cell potential',
+        'comment': 'WE1 vs CE, full cell',
+    },
+    'AppliedCurrent': {
+        'units': 'A',
+        'long_name': 'applied current at WE1',
+        'comment': 'galvanostatic; not available with multiple WEs',
+    },
+    'MeasuredCurrent': {
+        'units': 'A',
+        'long_name': 'measured current at WE1',
+        'ancillary_variables': 'current_range current_reading_flag timing_flag',
+        'comment': 'for SWV/DPV this is the difference current',
+    },
+    'ForwardCurrent': {
+        'units': 'A',
+        'long_name': 'forward-pulse current at WE1',
+        'ancillary_variables': 'forward_current_reading_flag timing_flag',
+    },
+    'ReverseCurrent': {
+        'units': 'A',
+        'long_name': 'reverse-pulse current at WE1',
+        'ancillary_variables': 'reverse_current_reading_flag timing_flag',
+    },
+    'AuxiliaryPotential': {
+        'units': 'V',
+        'long_name': 'auxiliary potential',
+        'comment': 'potential at the auxiliary (second) analog input',
+    },
+    # WE2 (bipot)
+    'AppliedWE2Potential': {
+        'units': 'V',
+        'long_name': 'applied potential at WE2',
+        'comment': 'WE2 vs RE',
+    },
+    'MeasuredWE2Current': {
+        'units': 'A',
+        'long_name': 'measured current at WE2',
+        'ancillary_variables': 'we2_current_range we2_current_reading_flag timing_flag',
+        'comment': 'bipot electrode',
+    },
+    'ForwardWE2Current': {
+        'units': 'A',
+        'long_name': 'forward-pulse current at WE2',
+        'ancillary_variables': 'forward_we2_current_reading_flag timing_flag',
+    },
+    'ReverseWE2Current': {
+        'units': 'A',
+        'long_name': 'reverse-pulse current at WE2',
+        'ancillary_variables': 'reverse_we2_current_reading_flag timing_flag',
+    },
+    'ACWE2Current': {
+        'units': 'A',
+        'long_name': 'AC current at WE2',
+        'comment': 'EIS, bipot',
+    },
+    'DCWE2Current': {
+        'units': 'A',
+        'long_name': 'DC current at WE2',
+        'comment': 'EIS, bipot',
+    },
+    # nexus-only cell potentials
+    'ACWECEPotential': {
+        'units': 'V',
+        'long_name': 'AC full-cell potential',
+        'comment': 'WE1 vs CE',
+    },
+    'DCWECEPotential': {
+        'units': 'V',
+        'long_name': 'DC full-cell potential',
+        'comment': 'WE1 vs CE',
+    },
+    'ACRECEPotential': {
+        'units': 'V',
+        'long_name': 'AC half-cell potential',
+        'comment': 'RE vs CE',
+    },
+    'DCRECEPotential': {
+        'units': 'V',
+        'long_name': 'DC half-cell potential',
+        'comment': 'RE vs CE',
+    },
+    # charge
+    'Charge': {
+        'units': 'C',
+        'long_name': 'charge',
+        'comment': 'charge passed during the current step or segment',
+    },
+    'AccumulatedCharge': {
+        'units': 'C',
+        'long_name': 'accumulated charge',
+        'comment': 'since the start of the measurement',
+    },
+    'ChargeCapacity': {
+        'units': 'C',
+        'long_name': 'charge capacity',
+        'comment': 'of the current cycle',
+    },
+    'DischargeCapacity': {
+        'units': 'C',
+        'long_name': 'discharge capacity',
+        'comment': 'of the current cycle',
+    },
+    # AC / EIS signals
+    'Frequency': {
+        'units': 'Hz',
+        'long_name': 'frequency',
+    },
+    'ACPotential': {
+        'units': 'V',
+        'long_name': 'AC excitation potential',
+        'comment': 'applied, RMS amplitude',
+    },
+    'ACCurrent': {
+        'units': 'A',
+        'long_name': 'AC excitation current',
+        'comment': 'applied, RMS amplitude',
+    },
+    # EIS responses
+    'ImpedanceMagnitude': {
+        'units': 'ohm',
+        'long_name': 'impedance magnitude',
+        'comment': '|Z|',
+    },
+    'ImpedanceReal': {
+        'units': 'ohm',
+        'long_name': 'real impedance',
+        'comment': "Z'",
+    },
+    'ImpedanceImaginary': {
+        'units': 'ohm',
+        'long_name': 'imaginary impedance',
+        'comment': "Z'', check sign convention before plotting -Z''",
+    },
+    'ImpedancePhase': {
+        'units': 'degree',
+        'long_name': 'impedance phase',
+        'comment': 'phase angle of Z',
+    },
+    'AdmittanceMagnitude': {
+        'units': 'S',
+        'long_name': 'admittance magnitude',
+        'comment': '|Y|',
+    },
+    'AdmittanceReal': {
+        'units': 'S',
+        'long_name': 'real admittance',
+        'comment': "Y'",
+    },
+    'AdmittanceImaginary': {
+        'units': 'S',
+        'long_name': 'imaginary admittance',
+        'comment': "Y''",
+    },
+    'CapacitanceReal': {'units': 'F', 'long_name': 'real capacitance'},
+    'CapacitanceImaginary': {'units': 'F', 'long_name': 'imaginary capacitance'},
+    'CapacitanceSeries': {
+        'units': 'F',
+        'long_name': 'series capacitance',
+        'comment': 'series RC model',
+    },
+    # derivatives / technique-specific
+    'ScpValue': {
+        'units': 's/V',
+        'long_name': 'dt/dE',
+        'comment': 'inverse derivative of potential, stripping chronopotentiometry',
+    },
+    'dEdt': {
+        'units': 'V/s',
+        'long_name': 'dE/dt',
+    },
+    # efficiencies
+    'CoulombicEfficiency': {
+        'units': '%',
+        'long_name': 'coulombic efficiency',
+    },
+    'EnergyEfficiency': {
+        'units': '%',
+        'long_name': 'energy efficiency',
+    },
+    'VoltageEfficiency': {
+        'units': '%',
+        'long_name': 'voltage efficiency',
+    },
+    # custom
+    'Temperature': {
+        'units': 'degC',
+        'long_name': 'cell temperature',
+        'comment': 'measured',
+    },
+    # status
+    'TimingStatus': _timing_status(),
+    'CurrentReadingStatus': _reading_status('current'),
+    'PotentialReadingStatus': _reading_status('potential'),
+    'ForwardCurrentReadingStatus': _reading_status('forward_current'),
+    'ReverseCurrentReadingStatus': _reading_status('reverse_current'),
+    'WE2CurrentReadingStatus': _reading_status('we2_current'),
+    'ForwardWE2CurrentReadingStatus': _reading_status('forward_we2_current'),
+    'ReverseWE2CurrentReadingStatus': _reading_status('reverse_we2_current'),
+    # index
+    'CycleIndex': {'units': '1', 'long_name': 'cycle'},
+    'Index': {'units': '1', 'long_name': 'sample index'},
+    'LevelIndex': {'units': '1', 'long_name': 'step level'},
+    'ScanIndex': {'units': '1', 'long_name': 'scan'},
+    'StageIndex': {'units': '1', 'long_name': 'stage'},
+    # time
+    'Timestamp': {
+        'units': 's',
+        'long_name': 'elapsed time',
+        'comment': 'relative to the start of the measurement',
+    },
+}
+
+ARRAY_NAMES = {
+    'Timestamp': 'time_rel',
+    # flags
+    'TimingStatus': 'timing_flag',
+    'CurrentReadingStatus': 'current_reading_flag',
+    'PotentialReadingStatus': 'potential_reading_flag',
+    'WE2CurrentReadingStatus': 'we2_current_reading_flag',
+    'ForwardCurrentReadingStatus': 'forward_current_reading_flag',
+    'ReverseCurrentReadingStatus': 'reverse_current_reading_flag',
+    'ForwardWE2CurrentReadingStatus': 'forward_we2_current_reading_flag',
+    'ReverseWE2CurrentReadingStatus': 'reverse_we2_current_reading_flag',
+    # fails _camel_to_snake
+    'dEdt': 'dedt',
+    'ACCurrent': 'ac_current',
+    'ACPotential': 'ac_potential',
+    'ACWE2Current': 'ac_we2_current',
+    'DCWE2Current': 'dc_we2_current',
+    'ACWECEPotential': 'ac_we_ce_potential',
+    'DCWECEPotential': 'dc_we_ce_potential',
+    'ACRECEPotential': 'ac_re_ce_potential',
+    'DCRECEPotential': 'dc_re_ce_potential',
+    'MeasuredWECEPotential': 'cell_potential',
+}
+
+
+@dataclass(frozen=True)
+class Axis:
+    # dimension to promote to
+    dim: str
+    # variable holding it
+    source: str | None = None
+    # outer dims, outermost first
+    extra_dims: tuple[str, ...] = ()
+    # ascending rewrite needed
+    sort: bool = False
+
+
+AXIS_POLICY: dict[str, Axis] = {
+    # sweep: potential is monotonic, promote directly
+    'LSV': Axis('potential', 'applied_potential'),
+    'DPV': Axis('potential', 'applied_potential'),
+    'SWV': Axis('potential', 'applied_potential'),
+    'NPV': Axis('potential', 'applied_potential'),
+    'ACV': Axis('potential', 'applied_potential'),
+    # sweep: current
+    'LSP': Axis('current', 'applied_current'),
+    # time
+    'AD': Axis('time_rel', 'time_rel'),
+    'FAM': Axis('time_rel', 'time_rel'),
+    'POT': Axis('time_rel', 'time_rel'),
+    'OCP': Axis('time_rel', 'time_rel'),
+    'SCP': Axis('time_rel', 'time_rel'),
+    'CC': Axis('time_rel', 'time_rel'),
+    'PAD': Axis('time_rel', 'time_rel'),
+    'MPAD': Axis('time_rel', 'time_rel'),
+    'MA': Axis('time_rel', 'time_rel', extra_dims=()),
+    'MP': Axis('time_rel', 'time_rel'),
+    'MM': Axis('time_rel', 'time_rel'),
+    # frequency
+    'EIS': Axis('frequency', 'frequency', sort=True),
+    'GIS': Axis('frequency', 'frequency', sort=True),
+    'FIS': Axis('frequency', 'frequency', sort=True),
+    'FGIS': Axis('frequency', 'frequency', sort=True),
+    # monotonicity fails: keep point, attach coordinate only
+    'CV': Axis('point', 'applied_potential'),
+    'FCV': Axis('point', 'applied_potential'),
+    'MS': Axis('point', 'point'),
+}
+
+
+def _is_monotonic(v) -> bool:
+    d = np.diff(v.astype(float))
+    return bool((d > 0).all() or (d < 0).all())
+
+
+def _same_signals(datasets: list[xr.Dataset]) -> bool:
+    """True when every dataset carries the same variables and dimensions."""
+    keys = [{k for k in ds.data_vars} for ds in datasets]
+    dims = {tuple(ds.sizes) for ds in datasets}
+    return len(dims) == 1 and all(k == keys[0] for k in keys) and bool(keys[0])
+
+
+def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
+    """Attach the physical axis as a coordinate and, where legal, a dimension."""
+    policy = AXIS_POLICY.get(technique_id)
+    if policy is None:
+        return ds
+
+    src = policy.source
+    if src in ds.data_vars:
+        # promote column to coord
+        ds = ds.assign_coords({src: ds[src]})
+
+    # coordinate-only technique
+    if policy.dim == 'point' or (src not in ds.coords) or (not _is_monotonic(ds[src].values)):
+        return ds
+
+    ds = ds.swap_dims({'point': src})
+    return ds.sortby(src) if policy.sort else ds
+
+
+async def read(client, technique_id, raw_datasets):
 
     datasets = []
 

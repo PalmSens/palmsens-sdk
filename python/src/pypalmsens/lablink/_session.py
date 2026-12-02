@@ -74,20 +74,20 @@ RANGE_SIGNALS = {'CurrentRange': 'A', 'PotentialRange': 'V'}
 def _timing_status(key: str) -> dict[str, Any]:
     return {
         'units': '1',
-        'long_name': f'{key} timing status bitfield',
+        'long_name': f'{key} timing status flag',
         'flag_values': [0, 1, 2],
         'flag_meanings': 'Unknown OK OverStep',
-        'comment': 'raw bitfield, not a scalar: decode bitwise before use',
+        'comment': 'integer flag: decode before use',
     }
 
 
 def _reading_status(key: str) -> dict[str, Any]:
     return {
         'units': '1',
-        'long_name': f'{key} reading status bitfield',
+        'long_name': f'{key} reading status flag',
         'flag_values': [0, 1, 2, 4],
         'flag_meanings': 'OK Overload Underload OverloadWarning',
-        'comment': 'raw bitfield, not a scalar: decode bitwise before use',
+        'comment': 'integer flag: decode before use',
     }
 
 
@@ -143,11 +143,11 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     },
     'ACPotential': {
         'units': 'V',
-        'long_name': 'AC excitation potential amplitude',
+        'long_name': 'AC excitation potential amplitude RMS',
     },
     'ACCurrent': {
         'units': 'A',
-        'long_name': 'AC current response amplitude',
+        'long_name': 'AC current response amplitude RMS',
     },
     'ImpedanceMagnitude': {
         'units': 'ohm',
@@ -191,7 +191,7 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     },
     # status
     'TimingStatus': {
-        **_timing_status('timing'),
+        **_timing_status('current'),
     },
     'CurrentReadingStatus': {
         **_reading_status('current'),
@@ -200,10 +200,10 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
         **_reading_status('potential'),
     },
     'ForwardCurrentReadingStatus': {
-        **_reading_status('forward-current'),
+        **_reading_status('forward_current'),
     },
     'ReverseCurrentReadingStatus': {
-        **_reading_status('reverse-current'),
+        **_reading_status('reverse_current'),
     },
     # index
     'Index': {
@@ -219,7 +219,18 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
         'long_name': 'step-program level index',
     },
     # other
-    'Timestamp': {'units': 's', 'long_name': 'timestamp'},
+    'Timestamp': {'units': 's', 'long_name': 'relative time'},
+}
+
+ARRAY_NAMES = {
+    'Timestamp': 'time_rel',
+    'ACCurrent': 'ac_current',
+    'ACPotential': 'ac_potential',
+    'TimingStatus': 'timing_flag',
+    'CurrentReadingStatus': 'current_reading_flag',
+    'PotentialReadingStatus': 'potential_reading_flag',
+    'ForwardCurrentReadingStatus': 'forward_current_reading_flag',
+    'ReverseCurrentReadingStatus': 'reverse_current_reading_flag',
 }
 
 
@@ -245,17 +256,17 @@ AXIS_POLICY: dict[str, Axis] = {
     # sweep: current
     'LSP': Axis('current', 'applied_current'),
     # time
-    'AD': Axis('t_rel', 't_rel'),
-    'FAM': Axis('t_rel', 't_rel'),
-    'POT': Axis('t_rel', 't_rel'),
-    'OCP': Axis('t_rel', 't_rel'),
-    'SCP': Axis('t_rel', 't_rel'),
-    'CC': Axis('t_rel', 't_rel'),
-    'PAD': Axis('t_rel', 't_rel'),
-    'MPAD': Axis('t_rel', 't_rel'),
-    'MA': Axis('t_rel', 't_rel', extra_dims=()),  # + level_index coord
-    'MP': Axis('t_rel', 't_rel'),
-    'MM': Axis('t_rel', 't_rel'),  # + stage_index coord
+    'AD': Axis('time_rel', 'time_rel'),
+    'FAM': Axis('time_rel', 'time_rel'),
+    'POT': Axis('time_rel', 'time_rel'),
+    'OCP': Axis('time_rel', 'time_rel'),
+    'SCP': Axis('time_rel', 'time_rel'),
+    'CC': Axis('time_rel', 'time_rel'),
+    'PAD': Axis('time_rel', 'time_rel'),
+    'MPAD': Axis('time_rel', 'time_rel'),
+    'MA': Axis('time_rel', 'time_rel', extra_dims=()),  # + level_index coord
+    'MP': Axis('time_rel', 'time_rel'),
+    'MM': Axis('time_rel', 'time_rel'),  # + stage_index coord
     # frequency
     'EIS': Axis('frequency', 'frequency', sort=True),
     'GIS': Axis('frequency', 'frequency', sort=True),
@@ -542,7 +553,7 @@ class Session:
                 raw = response.content
 
                 array_attrs = SIGNAL_METADATA.get(array_type, {})
-                name = _camel_to_snake(array_type)
+                name = ARRAY_NAMES.get(array_type, _camel_to_snake(array_type))
 
                 if array_type in RANGE_SIGNALS:
                     pairs = np.frombuffer(raw, dtype='<i4').reshape(-1, 2)
@@ -559,7 +570,6 @@ class Session:
 
                 elif array_type == 'Timestamp':
                     data = np.frombuffer(raw, dtype='<i8') * 1e-7
-                    name = 't_rel'
 
                 else:
                     print(f'Unknown data type: {array_type=}')

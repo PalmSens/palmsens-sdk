@@ -354,30 +354,19 @@ def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
     """Attach the physical axis as a coordinate and, where legal, a dimension."""
     policy = AXIS_POLICY.get(technique_id)
     if policy is None:
-        print('no axis policy for technique %r; leaving point', technique_id)
         return ds
 
     src = policy.source
-    if src and src not in ds.coords and src in ds.data_vars:
-        ds = ds.assign_coords({src: ds[src]})  # coord, not a second column
+    if src in ds.data_vars:
+        # promote column to coord
+        ds = ds.assign_coords({src: ds[src]})
 
-    if policy.dim == 'point':
-        return ds  # coordinate-only technique
-
-    if src is None or src not in ds.coords:
-        print('%s: axis source %r missing', technique_id, src)
-        return ds
-
-    values = ds[src].values
-    if not _is_monotonic(values):
-        print('%s: %r not monotonic; keeping point', technique_id, src)
+    # coordinate-only technique
+    if policy.dim == 'point' or (src not in ds.coords) or (not _is_monotonic(ds[src].values)):
         return ds
 
     ds = ds.swap_dims({'point': src})
-    if policy.sort:
-        ds = ds.sortby(src)
-
-    return ds
+    return ds.sortby(src) if policy.sort else ds
 
 
 class Session:

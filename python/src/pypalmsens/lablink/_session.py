@@ -7,7 +7,9 @@ they can be released together.
 """
 
 from __future__ import annotations
+import logging
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Self
@@ -30,6 +32,10 @@ from .models._wire import (
     SendWorkflowCommand,
     SimpleInstrumentsCommand,
 )
+
+from ._reader import read
+
+logger = logging.getLogger(__name__)
 
 
 def _decode_range(pairs: np.ndarray) -> np.ndarray:
@@ -635,83 +641,36 @@ class Session:
         xr.Dataset | xr.DataTree
             The parsed measurement data as an xarray object.
         """
-        import numpy as np
-
         raw_info = await self._get_measurement_info(ref)
         root_attrs = build_attrs(raw_info)
         technique_id = root_attrs['measurement.type']
 
-        datasets = []
+        datasets = read(client=self._http, technique_id=technique_id, raw_datasets=raw_info.RawDataSets)
 
-        self._datasets = []
-        self._dataarrays = []
+        # reader = _MeasurementReader(self._http, technique_id)
+        # datasets = await asyncio.gather(*(reader.dataset(rd) for rd in raw_info.RawDataSets))
 
-        for raw_dataset in raw_info.RawDataSets:
-            self._datasets.append(raw_dataset)
+        if not datasets:
+            logger.warning('measurement %r has no RawDataSets', ref)
+            return xr.Dataset(attrs=root_attrs)
 
-            n_points = raw_dataset.PointCount
-            dataset_id = str(raw_dataset.DataSetId)
-
-            dataset_attrs: dict[str, Any] = {
-                'dataset.id': dataset_id,
-                'dataset.n_points': n_points,
-            }
-
-            data_vars = {}
-
-            for raw_array in raw_dataset.DataArrays:
-                self._dataarrays.append(raw_array)
-
-                array_type = raw_array.DataValueType.name
-                values_id = raw_array.DataValuesId
-
-                response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')
-                raw = response.content
-
-                array_attrs = SIGNAL_METADATA.get(array_type, {})
-                name = ARRAY_NAMES.get(array_type, _camel_to_snake(array_type))
-
-                if array_type in RANGE_SIGNALS:
-                    pairs = np.frombuffer(raw, dtype='<i4').reshape(-1, 2)
-                    data = _decode_range(pairs)  # A for CurrentRange, V for PotentialRange
-
-                elif array_type in FLOAT64_SIGNALS:
-                    data = np.frombuffer(raw, dtype='<f8')  # explicit LE, not native '=f8'
-
-                elif array_type in STATUS_SIGNALS:
-                    data = np.frombuffer(raw, dtype='i1')
-
-                elif array_type in INDEX_SIGNALS:
-                    data = np.frombuffer(raw, dtype='<i4')
-
-                elif array_type == 'Timestamp':
-                    data = np.frombuffer(raw, dtype='<i8') * 1e-7
-
-                else:
-                    print(f'Unknown data type: {array_type=}')
-                    print('  len:', len(response.content))
-                    print('  hex:', response.content[:32].hex())
-                    continue
-
-                data_vars[name] = ('point', data, array_attrs)
-
-            ds = xr.Dataset(
-                data_vars=data_vars,
-                coords={'point': np.arange(n_points)},
-                attrs=dataset_attrs,
-            )
-            ds = promote(ds, technique_id=technique_id)
-
-            datasets.append(ds)
-
-        if len(datasets) > 1:
-            dt = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
-            dt.attrs.update(root_attrs)
-            return dt
-        else:
-            [ds] = datasets
+        if len(datasets) == 1:
+            ds = datasets[0]
             ds.attrs.update(root_attrs)
             return ds
+
+        if _same_signals(datasets):
+            ds = xr.concat(
+                datasets, dim='scan', join='outer', coords='minimal',
+                compat='override', combine_attrs='override',
+            )
+            ds = ds.assign_coords(scan=np.arange(len(datasets)))
+            ds.attrs.update(root_attrs)
+            return ds
+
+        tree = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
+        tree.attrs.update(root_attrs)
+        return tree
 
     async def start_measurement(
         self, instruments: Sequence[InstrumentClaim], *, method: MethodTypeCompatible

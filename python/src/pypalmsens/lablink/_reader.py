@@ -12,6 +12,8 @@ import xarray as xr
 from pypalmsens.lablink._client import HttpClient
 from pypalmsens.lablink.models._wire import DataArrayResult, RawDataSetResult
 
+from ._techniques import COORD_SPEC_BY_ACRONYM
+
 logger = logging.getLogger(__name__)
 
 DecodedArray = tuple[str, np.ndarray | None, dict[str, Any]]
@@ -36,16 +38,6 @@ def _reading_status(key: str) -> dict[str, object]:
         'flag_meanings': 'OK Overload Underload OverloadWarning',
         'comment': 'integer flag',
     }
-
-
-@dataclass(frozen=True)
-class Axis:
-    dim: str
-    """Dimension to promote to."""
-    source: str | None = None
-    """Variable holding it."""
-    sort: bool = False
-    """Ascending rewrite needed."""
 
 
 POINT = 'point'
@@ -552,39 +544,6 @@ _SIGNALS: dict[str, Signal] = {
 }
 
 
-AXIS_POLICY: dict[str, Axis] = {
-    # sweep: potential is monotonic, promote directly
-    'LSV': Axis('potential', 'applied_potential'),
-    'DPV': Axis('potential', 'applied_potential'),
-    'SWV': Axis('potential', 'applied_potential'),
-    'NPV': Axis('potential', 'applied_potential'),
-    'ACV': Axis('potential', 'applied_potential'),
-    # sweep: current
-    'LSP': Axis('current', 'applied_current'),
-    # time
-    'AD': Axis('time_rel', 'time_rel'),
-    'FAM': Axis('time_rel', 'time_rel'),
-    'POT': Axis('time_rel', 'time_rel'),
-    'OCP': Axis('time_rel', 'time_rel'),
-    'SCP': Axis('time_rel', 'time_rel'),
-    'CC': Axis('time_rel', 'time_rel'),
-    'PAD': Axis('time_rel', 'time_rel'),
-    'MPAD': Axis('time_rel', 'time_rel'),
-    'MA': Axis('time_rel', 'time_rel'),
-    'MP': Axis('time_rel', 'time_rel'),
-    'MM': Axis('time_rel', 'time_rel'),
-    # frequency
-    'EIS': Axis('frequency', 'frequency', sort=True),
-    'GIS': Axis('frequency', 'frequency', sort=True),
-    'FIS': Axis('frequency', 'frequency', sort=True),
-    'FGIS': Axis('frequency', 'frequency', sort=True),
-    # monotonicity fails: keep point, attach coordinate only
-    'CV': Axis('point', 'applied_potential'),
-    'FCV': Axis('point', 'applied_potential'),
-    'MS': Axis('point', 'point'),
-}
-
-
 def _is_monotonic(v: np.ndarray) -> bool:
     if len(v) < 2:
         return False
@@ -593,22 +552,22 @@ def _is_monotonic(v: np.ndarray) -> bool:
 
 
 def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
-    """Attach the physical axis as a coordinate and, where legal, a dimension."""
-    policy = AXIS_POLICY.get(technique_id)
-    if policy is None:
+    """Promote the dimension to a coordinate."""
+    spec = COORD_SPEC_BY_ACRONYM.get(technique_id)
+    if spec is None:
         return ds
 
-    src = policy.source
+    src = spec.source
     if src in ds.data_vars:
         # promote column to coord
         ds = ds.assign_coords({src: ds[src]})
 
     # coordinate-only technique
-    if policy.dim == 'point' or (src not in ds.coords) or (not _is_monotonic(ds[src].values)):
+    if spec.dim == 'point' or (src not in ds.coords) or (not _is_monotonic(ds[src].values)):
         return ds
 
     ds = ds.swap_dims({'point': src})
-    return ds.sortby(src) if policy.sort else ds
+    return ds.sortby(src) if spec.sort else ds
 
 
 def same_signals(datasets: list[xr.Dataset]) -> bool:

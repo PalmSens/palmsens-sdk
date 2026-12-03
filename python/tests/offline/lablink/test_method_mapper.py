@@ -7,9 +7,8 @@ import pytest
 from helpers.technique_specs import TECHNIQUE_SPECS
 
 import pypalmsens as ps
+from pypalmsens.lablink._techniques import ID_TO_TECHNIQUE, TECHNIQUE_BY_ID
 from pypalmsens.lablink.models._method_mapper import (
-    _BUILDERS,
-    ID_TO_TECHNIQUE,
     _to_parameters,
     to_payload,
 )
@@ -29,7 +28,7 @@ if TYPE_CHECKING:
 
     from pypalmsens._types import MethodType
 
-IMPLEMENTED = sorted(_BUILDERS)
+IMPLEMENTED = sorted(id for id, spec in TECHNIQUE_BY_ID.items() if spec.builder is not None)
 _BY_ID: dict[str, MethodType] = {method.id: method for method in TECHNIQUE_SPECS.values()}
 
 

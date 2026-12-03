@@ -10,6 +10,7 @@ import xarray as xr
 from typing_extensions import override
 
 from pypalmsens.lablink._reader import (
+    _SIGNALS,
     DecodedArray,
     RawDatasetReader,
     _assemble_dataset,
@@ -17,6 +18,7 @@ from pypalmsens.lablink._reader import (
     promote,
     same_signals,
 )
+from pypalmsens.lablink.models._wire import DataValueTypeVariant
 
 DATASET_ID = uuid.uuid4()
 
@@ -260,3 +262,15 @@ async def test_dataset_fetches_all_arrays(caplog: pytest.LogCaptureFixture) -> N
     assert set(ds.data_vars) == {'measured_current', 'timing_flag'}  # IDoNotExist dropped
     assert dict(ds.sizes) == {'point': 3}
     assert 'unable to decode' in caplog.text
+
+
+def test_signals_match_datavaluetypevariant() -> None:
+    """_SIGNALS must exactly match the DataValueTypeVariant wire spec."""
+    wire_names = {member.name for member in DataValueTypeVariant}
+    signal_keys = set(_SIGNALS)
+
+    missing = wire_names - signal_keys
+    extra = signal_keys - wire_names
+
+    assert not missing, f'data types missing from _SIGNALS: {sorted(missing)}'
+    assert not extra, f'_SIGNALS entries not in DataValueTypeVariant: {sorted(extra)}'

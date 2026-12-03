@@ -432,7 +432,37 @@ _SIGNALS: dict[str, Signal] = {
         codec='float64',
         attrs={'units': 'V/s', 'long_name': 'dE/dt'},
     ),
+    # efficiencies
+    'CoulombicEfficiency': Signal(
+        var_name='coulombic_efficiency',
+        codec='float64',
+        attrs={
+            'units': '%',
+            'long_name': 'coulombic efficiency',
+        },
+    ),
+    'EnergyEfficiency': Signal(
+        var_name='energy_efficiency',
+        codec='float64',
+        attrs={
+            'units': '%',
+            'long_name': 'energy efficiency',
+        },
+    ),
+    'VoltageEfficiency': Signal(
+        var_name='voltage_efficiency',
+        codec='float64',
+        attrs={
+            'units': '%',
+            'long_name': 'voltage efficiency',
+        },
+    ),
     # custom
+    'CustomUnit': Signal(
+        var_name='custom_unit',
+        codec='float64',
+        attrs={},
+    ),
     'Temperature': Signal(
         var_name='temperature',
         codec='float64',

@@ -48,8 +48,8 @@ def decoded(*specs: tuple[str, bytes]) -> list[DecodedArray]:
         ('MeasuredCurrent', f8, 'measured_current', [1e-3, 2e-3, -3e-3]),
         ('AppliedPotential', f8, 'applied_potential', [0.1, 0.2]),
         ('ImpedanceMagnitude', f8, 'impedance_magnitude', [10.0, 20.0]),
-        ('dEdt', f8, 'dedt', [1.0, 2.0]),  # ARRAY_NAMES override
-        ('ACCurrent', f8, 'ac_current', [1.0, 2.0]),  # ARRAY_NAMES override
+        ('dEdt', f8, 'dedt', [1.0, 2.0]),
+        ('ACCurrent', f8, 'ac_current', [1.0, 2.0]),
         ('TimingStatus', i1, 'timing_flag', [0, 1, 2]),
         ('CurrentReadingStatus', i1, 'current_reading_flag', [0, 4]),
         ('CycleIndex', i4, 'cycle_index', [0, 1, 1, 2]),

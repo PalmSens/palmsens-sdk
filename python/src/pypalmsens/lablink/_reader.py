@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import numpy as np
@@ -12,19 +12,12 @@ import xarray as xr
 from pypalmsens.lablink._client import HttpClient
 from pypalmsens.lablink.models._wire import DataArrayResult, RawDataSetResult
 
-from ._data import _camel_to_snake
-
 logger = logging.getLogger(__name__)
 
 DecodedArray = tuple[str, np.ndarray | None, dict[str, Any]]
 
 
-def _decode_range(pairs: np.ndarray) -> np.ndarray:
-    """(mantissa, exponent) int32 pairs -> physical value: (500, -3) -> 0.5."""
-    return pairs[:, 0].astype(np.float64) * np.power(10.0, pairs[:, 1].astype(np.int64))
-
-
-def _timing_status() -> dict[str, Any]:
+def _timing_status() -> dict[str, object]:
     return {
         'units': '1',
         'long_name': 'timing status',
@@ -34,7 +27,7 @@ def _timing_status() -> dict[str, Any]:
     }
 
 
-def _reading_status(key: str) -> dict[str, Any]:
+def _reading_status(key: str) -> dict[str, object]:
     key = key.replace('_', ' ')
     return {
         'units': '1',
@@ -47,381 +40,485 @@ def _reading_status(key: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Axis:
-    # dimension to promote to
     dim: str
-    # variable holding it
+    """Dimension to promote to."""
     source: str | None = None
-    # ascending rewrite needed
+    """Variable holding it."""
     sort: bool = False
+    """Ascending rewrite needed."""
 
 
 POINT = 'point'
 
-FLOAT64_SIGNALS = {
+Codec = Literal['float64', 'int32', 'int8', 'range', 'ticks']
+"""Data type of the raw wire buffer."""
+
+
+def _decode(codec: Codec, buffer: bytes) -> np.ndarray:
+    """Interpret a raw buffer using its codec."""
+    if codec == 'range':
+        rec = np.frombuffer(buffer, dtype=[('mant', '<i4'), ('exp', '<i4')])
+        return rec['mant'] * 10.0 ** rec['exp']
+    if codec == 'ticks':
+        # 100 ns ticks -> seconds
+        return np.frombuffer(buffer, dtype='<i8') * 1e-7
+    dtype = {'float64': '<f8', 'int32': '<i4', 'int8': 'i1'}[codec]
+    return np.frombuffer(buffer, dtype=dtype)
+
+
+@dataclass(frozen=True)
+class Signal:
+    var_name: str
+    """Dataset variable name (single source of truth for signal names)."""
+    codec: Codec
+    """Wire buffer decoding strategy."""
+    attrs: dict[str, object]
+    """Metadata attached to the variable."""
+
+
+# One entry per signal type, keyed by the `DataValueTypeVariant` wire name.
+_SIGNALS: dict[str, Signal] = {
+    # ranges
+    'CurrentRange': Signal(
+        var_name='current_range',
+        codec='range',
+        attrs={
+            'units': 'A',
+            'long_name': 'WE1 current range',
+            'comment': 'range in effect for the WE1 current measurement',
+        },
+    ),
+    'PotentialRange': Signal(
+        var_name='potential_range',
+        codec='range',
+        attrs={
+            'units': 'V',
+            'long_name': 'WE1 potential range',
+            'comment': 'range in effect for the WE1 potential measurement',
+        },
+    ),
+    'WE2CurrentRange': Signal(
+        var_name='we2_current_range',
+        codec='range',
+        attrs={
+            'units': 'A',
+            'long_name': 'WE2 current range',
+            'comment': 'range in effect for the WE2 (bipot) current measurement',
+        },
+    ),
     # WE1: applied / measured
-    'AppliedPotential',
-    'MeasuredPotential',
-    'MeasuredWECEPotential',
-    'AppliedCurrent',
-    'MeasuredCurrent',
-    'ForwardCurrent',
-    'ReverseCurrent',
-    'AuxiliaryPotential',
+    'AppliedPotential': Signal(
+        var_name='applied_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'applied potential at WE1',
+            'comment': 'WE1 vs RE',
+        },
+    ),
+    'MeasuredPotential': Signal(
+        var_name='measured_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'measured potential at WE1',
+            'ancillary_variables': 'potential_range potential_reading_flag timing_flag',
+            'comment': 'WE1 vs RE',
+        },
+    ),
+    'MeasuredWECEPotential': Signal(
+        var_name='cell_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'measured cell potential',
+            'comment': 'WE1 vs CE, full cell',
+        },
+    ),
+    'AppliedCurrent': Signal(
+        var_name='applied_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'applied current at WE1',
+            'comment': 'galvanostatic; not available with multiple WEs',
+        },
+    ),
+    'MeasuredCurrent': Signal(
+        var_name='measured_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'measured current at WE1',
+            'ancillary_variables': 'current_range current_reading_flag timing_flag',
+            'comment': 'for SWV/DPV this is the difference current',
+        },
+    ),
+    'ForwardCurrent': Signal(
+        var_name='forward_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'forward-pulse current at WE1',
+            'ancillary_variables': 'forward_current_reading_flag timing_flag',
+        },
+    ),
+    'ReverseCurrent': Signal(
+        var_name='reverse_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'reverse-pulse current at WE1',
+            'ancillary_variables': 'reverse_current_reading_flag timing_flag',
+        },
+    ),
+    'AuxiliaryPotential': Signal(
+        var_name='auxiliary_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'auxiliary potential',
+            'comment': 'potential at the auxiliary (second) analog input',
+        },
+    ),
     # WE2 (bipot)
-    'AppliedWE2Potential',
-    'MeasuredWE2Current',
-    'ForwardWE2Current',
-    'ReverseWE2Current',
-    'ACWE2Current',
-    'DCWE2Current',
+    'AppliedWE2Potential': Signal(
+        var_name='applied_w_e2_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'applied potential at WE2',
+            'comment': 'WE2 vs RE',
+        },
+    ),
+    'MeasuredWE2Current': Signal(
+        var_name='measured_w_e2_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'measured current at WE2',
+            'ancillary_variables': 'we2_current_range we2_current_reading_flag timing_flag',
+            'comment': 'bipot electrode',
+        },
+    ),
+    'ForwardWE2Current': Signal(
+        var_name='forward_w_e2_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'forward-pulse current at WE2',
+            'ancillary_variables': 'forward_we2_current_reading_flag timing_flag',
+        },
+    ),
+    'ReverseWE2Current': Signal(
+        var_name='reverse_w_e2_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'reverse-pulse current at WE2',
+            'ancillary_variables': 'reverse_we2_current_reading_flag timing_flag',
+        },
+    ),
+    'ACWE2Current': Signal(
+        var_name='ac_we2_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'AC current at WE2',
+            'comment': 'EIS, bipot',
+        },
+    ),
+    'DCWE2Current': Signal(
+        var_name='dc_we2_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'DC current at WE2',
+            'comment': 'EIS, bipot',
+        },
+    ),
     # nexus-only cell potentials
-    'ACWECEPotential',
-    'DCWECEPotential',
-    'ACRECEPotential',
-    'DCRECEPotential',
+    'ACWECEPotential': Signal(
+        var_name='ac_we_ce_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'AC full-cell potential',
+            'comment': 'WE1 vs CE',
+        },
+    ),
+    'DCWECEPotential': Signal(
+        var_name='dc_we_ce_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'DC full-cell potential',
+            'comment': 'WE1 vs CE',
+        },
+    ),
+    'ACRECEPotential': Signal(
+        var_name='ac_re_ce_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'AC half-cell potential',
+            'comment': 'RE vs CE',
+        },
+    ),
+    'DCRECEPotential': Signal(
+        var_name='dc_re_ce_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'DC half-cell potential',
+            'comment': 'RE vs CE',
+        },
+    ),
     # charge
-    'Charge',
-    'AccumulatedCharge',
-    'ChargeCapacity',
-    'DischargeCapacity',
+    'Charge': Signal(
+        var_name='charge',
+        codec='float64',
+        attrs={
+            'units': 'C',
+            'long_name': 'charge',
+            'comment': 'charge passed during the current step or segment',
+        },
+    ),
+    'AccumulatedCharge': Signal(
+        var_name='accumulated_charge',
+        codec='float64',
+        attrs={
+            'units': 'C',
+            'long_name': 'accumulated charge',
+            'comment': 'since the start of the measurement',
+        },
+    ),
+    'ChargeCapacity': Signal(
+        var_name='charge_capacity',
+        codec='float64',
+        attrs={
+            'units': 'C',
+            'long_name': 'charge capacity',
+            'comment': 'of the current cycle',
+        },
+    ),
+    'DischargeCapacity': Signal(
+        var_name='discharge_capacity',
+        codec='float64',
+        attrs={
+            'units': 'C',
+            'long_name': 'discharge capacity',
+            'comment': 'of the current cycle',
+        },
+    ),
     # AC / EIS signals
-    'Frequency',
-    'ACPotential',
-    'ACCurrent',
+    'Frequency': Signal(
+        var_name='frequency',
+        codec='float64',
+        attrs={
+            'units': 'Hz',
+            'long_name': 'frequency',
+        },
+    ),
+    'ACPotential': Signal(
+        var_name='ac_potential',
+        codec='float64',
+        attrs={
+            'units': 'V',
+            'long_name': 'AC excitation potential',
+            'comment': 'applied, RMS amplitude',
+        },
+    ),
+    'ACCurrent': Signal(
+        var_name='ac_current',
+        codec='float64',
+        attrs={
+            'units': 'A',
+            'long_name': 'AC excitation current',
+            'comment': 'applied, RMS amplitude',
+        },
+    ),
     # EIS responses
-    'ImpedanceMagnitude',
-    'ImpedanceReal',
-    'ImpedanceImaginary',
-    'ImpedancePhase',
-    'AdmittanceMagnitude',
-    'AdmittanceReal',
-    'AdmittanceImaginary',
-    'CapacitanceReal',
-    'CapacitanceImaginary',
-    'CapacitanceSeries',
+    'ImpedanceMagnitude': Signal(
+        var_name='impedance_magnitude',
+        codec='float64',
+        attrs={
+            'units': 'ohm',
+            'long_name': 'impedance magnitude',
+            'comment': '|Z|',
+        },
+    ),
+    'ImpedanceReal': Signal(
+        var_name='impedance_real',
+        codec='float64',
+        attrs={
+            'units': 'ohm',
+            'long_name': 'real impedance',
+            'comment': "Z'",
+        },
+    ),
+    'ImpedanceImaginary': Signal(
+        var_name='impedance_imaginary',
+        codec='float64',
+        attrs={
+            'units': 'ohm',
+            'long_name': 'imaginary impedance',
+            'comment': "Z'', check sign convention before plotting -Z''",
+        },
+    ),
+    'ImpedancePhase': Signal(
+        var_name='impedance_phase',
+        codec='float64',
+        attrs={
+            'units': 'degree',
+            'long_name': 'impedance phase',
+            'comment': 'phase angle of Z',
+        },
+    ),
+    'AdmittanceMagnitude': Signal(
+        var_name='admittance_magnitude',
+        codec='float64',
+        attrs={
+            'units': 'S',
+            'long_name': 'admittance magnitude',
+            'comment': '|Y|',
+        },
+    ),
+    'AdmittanceReal': Signal(
+        var_name='admittance_real',
+        codec='float64',
+        attrs={
+            'units': 'S',
+            'long_name': 'real admittance',
+            'comment': "Y'",
+        },
+    ),
+    'AdmittanceImaginary': Signal(
+        var_name='admittance_imaginary',
+        codec='float64',
+        attrs={'units': 'S', 'long_name': 'imaginary admittance', 'comment': "Y''"},
+    ),
+    'CapacitanceReal': Signal(
+        var_name='capacitance_real',
+        codec='float64',
+        attrs={'units': 'F', 'long_name': 'real capacitance'},
+    ),
+    'CapacitanceImaginary': Signal(
+        var_name='capacitance_imaginary',
+        codec='float64',
+        attrs={'units': 'F', 'long_name': 'imaginary capacitance'},
+    ),
+    'CapacitanceSeries': Signal(
+        var_name='capacitance_series',
+        codec='float64',
+        attrs={
+            'units': 'F',
+            'long_name': 'series capacitance',
+            'comment': 'series RC model',
+        },
+    ),
     # derivatives / technique-specific
-    'ScpValue',
-    'dEdt',
-    # efficiencies
-    'CoulombicEfficiency',
-    'EnergyEfficiency',
-    'VoltageEfficiency',
+    'ScpValue': Signal(
+        var_name='scp_value',
+        codec='float64',
+        attrs={
+            'units': 's/V',
+            'long_name': 'dt/dE',
+            'comment': 'inverse derivative of potential, stripping chronopotentiometry',
+        },
+    ),
+    'dEdt': Signal(
+        var_name='dedt',
+        codec='float64',
+        attrs={'units': 'V/s', 'long_name': 'dE/dt'},
+    ),
     # custom
-    'Temperature',
-}
-STATUS_SIGNALS = {
-    'TimingStatus',
-    'CurrentReadingStatus',
-    'PotentialReadingStatus',
-    'ForwardCurrentReadingStatus',
-    'ReverseCurrentReadingStatus',
-    'WE2CurrentReadingStatus',
-    'ForwardWE2CurrentReadingStatus',
-    'ReverseWE2CurrentReadingStatus',
-}
-INDEX_SIGNALS = {
-    'CycleIndex',
-    'Index',
-    'LevelIndex',
-    'ScanIndex',
-    'StageIndex',
-}
-
-RANGE_SIGNALS = {
-    'CurrentRange',
-    'PotentialRange',
-    'WE2CurrentRange',
-}
-
-
-SIGNAL_METADATA: dict[str, dict[str, str]] = {
-    # Ranges
-    'CurrentRange': {
-        'units': 'A',
-        'long_name': 'WE1 current range',
-        'comment': 'range in effect for the WE1 current measurement',
-    },
-    'PotentialRange': {
-        'units': 'V',
-        'long_name': 'WE1 potential range',
-        'comment': 'range in effect for the WE1 potential measurement',
-    },
-    'WE2CurrentRange': {
-        'units': 'A',
-        'long_name': 'WE2 current range',
-        'comment': 'range in effect for the WE2 (bipot) current measurement',
-    },
-    # WE1: applied / measured
-    'AppliedPotential': {
-        'units': 'V',
-        'long_name': 'applied potential at WE1',
-        'comment': 'WE1 vs RE',
-    },
-    'MeasuredPotential': {
-        'units': 'V',
-        'long_name': 'measured potential at WE1',
-        'ancillary_variables': 'potential_range potential_reading_flag timing_flag',
-        'comment': 'WE1 vs RE',
-    },
-    'MeasuredWECEPotential': {
-        'units': 'V',
-        'long_name': 'measured cell potential',
-        'comment': 'WE1 vs CE, full cell',
-    },
-    'AppliedCurrent': {
-        'units': 'A',
-        'long_name': 'applied current at WE1',
-        'comment': 'galvanostatic; not available with multiple WEs',
-    },
-    'MeasuredCurrent': {
-        'units': 'A',
-        'long_name': 'measured current at WE1',
-        'ancillary_variables': 'current_range current_reading_flag timing_flag',
-        'comment': 'for SWV/DPV this is the difference current',
-    },
-    'ForwardCurrent': {
-        'units': 'A',
-        'long_name': 'forward-pulse current at WE1',
-        'ancillary_variables': 'forward_current_reading_flag timing_flag',
-    },
-    'ReverseCurrent': {
-        'units': 'A',
-        'long_name': 'reverse-pulse current at WE1',
-        'ancillary_variables': 'reverse_current_reading_flag timing_flag',
-    },
-    'AuxiliaryPotential': {
-        'units': 'V',
-        'long_name': 'auxiliary potential',
-        'comment': 'potential at the auxiliary (second) analog input',
-    },
-    # WE2 (bipot)
-    'AppliedWE2Potential': {
-        'units': 'V',
-        'long_name': 'applied potential at WE2',
-        'comment': 'WE2 vs RE',
-    },
-    'MeasuredWE2Current': {
-        'units': 'A',
-        'long_name': 'measured current at WE2',
-        'ancillary_variables': 'we2_current_range we2_current_reading_flag timing_flag',
-        'comment': 'bipot electrode',
-    },
-    'ForwardWE2Current': {
-        'units': 'A',
-        'long_name': 'forward-pulse current at WE2',
-        'ancillary_variables': 'forward_we2_current_reading_flag timing_flag',
-    },
-    'ReverseWE2Current': {
-        'units': 'A',
-        'long_name': 'reverse-pulse current at WE2',
-        'ancillary_variables': 'reverse_we2_current_reading_flag timing_flag',
-    },
-    'ACWE2Current': {
-        'units': 'A',
-        'long_name': 'AC current at WE2',
-        'comment': 'EIS, bipot',
-    },
-    'DCWE2Current': {
-        'units': 'A',
-        'long_name': 'DC current at WE2',
-        'comment': 'EIS, bipot',
-    },
-    # nexus-only cell potentials
-    'ACWECEPotential': {
-        'units': 'V',
-        'long_name': 'AC full-cell potential',
-        'comment': 'WE1 vs CE',
-    },
-    'DCWECEPotential': {
-        'units': 'V',
-        'long_name': 'DC full-cell potential',
-        'comment': 'WE1 vs CE',
-    },
-    'ACRECEPotential': {
-        'units': 'V',
-        'long_name': 'AC half-cell potential',
-        'comment': 'RE vs CE',
-    },
-    'DCRECEPotential': {
-        'units': 'V',
-        'long_name': 'DC half-cell potential',
-        'comment': 'RE vs CE',
-    },
-    # charge
-    'Charge': {
-        'units': 'C',
-        'long_name': 'charge',
-        'comment': 'charge passed during the current step or segment',
-    },
-    'AccumulatedCharge': {
-        'units': 'C',
-        'long_name': 'accumulated charge',
-        'comment': 'since the start of the measurement',
-    },
-    'ChargeCapacity': {
-        'units': 'C',
-        'long_name': 'charge capacity',
-        'comment': 'of the current cycle',
-    },
-    'DischargeCapacity': {
-        'units': 'C',
-        'long_name': 'discharge capacity',
-        'comment': 'of the current cycle',
-    },
-    # AC / EIS signals
-    'Frequency': {
-        'units': 'Hz',
-        'long_name': 'frequency',
-    },
-    'ACPotential': {
-        'units': 'V',
-        'long_name': 'AC excitation potential',
-        'comment': 'applied, RMS amplitude',
-    },
-    'ACCurrent': {
-        'units': 'A',
-        'long_name': 'AC excitation current',
-        'comment': 'applied, RMS amplitude',
-    },
-    # EIS responses
-    'ImpedanceMagnitude': {
-        'units': 'ohm',
-        'long_name': 'impedance magnitude',
-        'comment': '|Z|',
-    },
-    'ImpedanceReal': {
-        'units': 'ohm',
-        'long_name': 'real impedance',
-        'comment': "Z'",
-    },
-    'ImpedanceImaginary': {
-        'units': 'ohm',
-        'long_name': 'imaginary impedance',
-        'comment': "Z'', check sign convention before plotting -Z''",
-    },
-    'ImpedancePhase': {
-        'units': 'degree',
-        'long_name': 'impedance phase',
-        'comment': 'phase angle of Z',
-    },
-    'AdmittanceMagnitude': {
-        'units': 'S',
-        'long_name': 'admittance magnitude',
-        'comment': '|Y|',
-    },
-    'AdmittanceReal': {
-        'units': 'S',
-        'long_name': 'real admittance',
-        'comment': "Y'",
-    },
-    'AdmittanceImaginary': {
-        'units': 'S',
-        'long_name': 'imaginary admittance',
-        'comment': "Y''",
-    },
-    'CapacitanceReal': {
-        'units': 'F',
-        'long_name': 'real capacitance',
-    },
-    'CapacitanceImaginary': {
-        'units': 'F',
-        'long_name': 'imaginary capacitance',
-    },
-    'CapacitanceSeries': {
-        'units': 'F',
-        'long_name': 'series capacitance',
-        'comment': 'series RC model',
-    },
-    # derivatives / technique-specific
-    'ScpValue': {
-        'units': 's/V',
-        'long_name': 'dt/dE',
-        'comment': 'inverse derivative of potential, stripping chronopotentiometry',
-    },
-    'dEdt': {
-        'units': 'V/s',
-        'long_name': 'dE/dt',
-    },
-    # efficiencies
-    'CoulombicEfficiency': {
-        'units': '%',
-        'long_name': 'coulombic efficiency',
-    },
-    'EnergyEfficiency': {
-        'units': '%',
-        'long_name': 'energy efficiency',
-    },
-    'VoltageEfficiency': {
-        'units': '%',
-        'long_name': 'voltage efficiency',
-    },
-    # custom
-    'Temperature': {
-        'units': 'degC',
-        'long_name': 'cell temperature',
-        'comment': 'measured',
-    },
+    'Temperature': Signal(
+        var_name='temperature',
+        codec='float64',
+        attrs={
+            'units': 'degC',
+            'long_name': 'cell temperature',
+            'comment': 'measured',
+        },
+    ),
     # status
-    'TimingStatus': _timing_status(),
-    'CurrentReadingStatus': _reading_status('current'),
-    'PotentialReadingStatus': _reading_status('potential'),
-    'ForwardCurrentReadingStatus': _reading_status('forward_current'),
-    'ReverseCurrentReadingStatus': _reading_status('reverse_current'),
-    'WE2CurrentReadingStatus': _reading_status('we2_current'),
-    'ForwardWE2CurrentReadingStatus': _reading_status('forward_we2_current'),
-    'ReverseWE2CurrentReadingStatus': _reading_status('reverse_we2_current'),
+    'TimingStatus': Signal(
+        var_name='timing_flag',
+        codec='int8',
+        attrs=_timing_status(),
+    ),
+    'CurrentReadingStatus': Signal(
+        var_name='current_reading_flag',
+        codec='int8',
+        attrs=_reading_status('current'),
+    ),
+    'PotentialReadingStatus': Signal(
+        var_name='potential_reading_flag',
+        codec='int8',
+        attrs=_reading_status('potential'),
+    ),
+    'ForwardCurrentReadingStatus': Signal(
+        var_name='forward_current_reading_flag',
+        codec='int8',
+        attrs=_reading_status('forward_current'),
+    ),
+    'ReverseCurrentReadingStatus': Signal(
+        var_name='reverse_current_reading_flag',
+        codec='int8',
+        attrs=_reading_status('reverse_current'),
+    ),
+    'WE2CurrentReadingStatus': Signal(
+        var_name='we2_current_reading_flag',
+        codec='int8',
+        attrs=_reading_status('we2_current'),
+    ),
+    'ForwardWE2CurrentReadingStatus': Signal(
+        var_name='forward_we2_current_reading_flag',
+        codec='int8',
+        attrs=_reading_status('forward_we2_current'),
+    ),
+    'ReverseWE2CurrentReadingStatus': Signal(
+        var_name='reverse_we2_current_reading_flag',
+        codec='int8',
+        attrs=_reading_status('reverse_we2_current'),
+    ),
     # index
-    'CycleIndex': {
-        'units': '1',
-        'long_name': 'cycle',
-    },
-    'Index': {
-        'units': '1',
-        'long_name': 'sample index',
-    },
-    'LevelIndex': {
-        'units': '1',
-        'long_name': 'step level',
-    },
-    'ScanIndex': {
-        'units': '1',
-        'long_name': 'scan',
-    },
-    'StageIndex': {
-        'units': '1',
-        'long_name': 'stage',
-    },
+    'CycleIndex': Signal(
+        var_name='cycle_index',
+        codec='int32',
+        attrs={'units': '1', 'long_name': 'cycle'},
+    ),
+    'Index': Signal(
+        var_name='index',
+        codec='int32',
+        attrs={'units': '1', 'long_name': 'sample index'},
+    ),
+    'LevelIndex': Signal(
+        var_name='level_index',
+        codec='int32',
+        attrs={'units': '1', 'long_name': 'step level'},
+    ),
+    'ScanIndex': Signal(
+        var_name='scan_index',
+        codec='int32',
+        attrs={'units': '1', 'long_name': 'scan'},
+    ),
+    'StageIndex': Signal(
+        var_name='stage_index',
+        codec='int32',
+        attrs={'units': '1', 'long_name': 'stage'},
+    ),
     # time
-    'Timestamp': {
-        'units': 's',
-        'long_name': 'elapsed time',
-        'comment': 'relative to the start of the measurement',
-    },
-}
-
-ARRAY_NAMES = {
-    'Timestamp': 'time_rel',
-    # flags
-    'TimingStatus': 'timing_flag',
-    'CurrentReadingStatus': 'current_reading_flag',
-    'PotentialReadingStatus': 'potential_reading_flag',
-    'WE2CurrentReadingStatus': 'we2_current_reading_flag',
-    'ForwardCurrentReadingStatus': 'forward_current_reading_flag',
-    'ReverseCurrentReadingStatus': 'reverse_current_reading_flag',
-    'ForwardWE2CurrentReadingStatus': 'forward_we2_current_reading_flag',
-    'ReverseWE2CurrentReadingStatus': 'reverse_we2_current_reading_flag',
-    # fails _camel_to_snake
-    'dEdt': 'dedt',
-    'ACCurrent': 'ac_current',
-    'ACPotential': 'ac_potential',
-    'ACWE2Current': 'ac_we2_current',
-    'DCWE2Current': 'dc_we2_current',
-    'WE2CurrentRange': 'we2_current_range',
-    'ACWECEPotential': 'ac_we_ce_potential',
-    'DCWECEPotential': 'dc_we_ce_potential',
-    'ACRECEPotential': 'ac_re_ce_potential',
-    'DCRECEPotential': 'dc_re_ce_potential',
-    'MeasuredWECEPotential': 'cell_potential',
+    'Timestamp': Signal(
+        var_name='time_rel',
+        codec='ticks',
+        attrs={
+            'units': 's',
+            'long_name': 'elapsed time',
+            'comment': 'relative to the start of the measurement',
+        },
+    ),
 }
 
 
@@ -541,27 +638,8 @@ def _parse_array(
     `array_type` is the `DataValueType` name.
     Unknown types yield `(name, None, {})`.
     """
-    attrs = SIGNAL_METADATA.get(array_type, {})
-    name = ARRAY_NAMES.get(array_type, _camel_to_snake(array_type))
-
-    if array_type in RANGE_SIGNALS:
-        pairs = np.frombuffer(buffer, dtype='<i4').reshape(-1, 2)
-        data = _decode_range(pairs)
-
-    elif array_type in FLOAT64_SIGNALS:
-        # explicit LE, not native '=f8'
-        data = np.frombuffer(buffer, dtype='<f8')
-
-    elif array_type in STATUS_SIGNALS:
-        data = np.frombuffer(buffer, dtype='i1')
-
-    elif array_type in INDEX_SIGNALS:
-        data = np.frombuffer(buffer, dtype='<i4')
-
-    elif array_type == 'Timestamp':
-        data = np.frombuffer(buffer, dtype='<i8') * 1e-7
-
-    else:
+    spec = _SIGNALS.get(array_type)
+    if spec is None:
         logger.warning(
             'unknown data type %r (dataset %s, %d bytes) - hex: %s',
             array_type,
@@ -569,9 +647,9 @@ def _parse_array(
             len(buffer),
             buffer[:32].hex(),
         )
-        return (name, None, {})
+        return (array_type, None, {})
 
-    return name, data, attrs
+    return spec.var_name, _decode(spec.codec, buffer), spec.attrs
 
 
 def _assemble_dataset(

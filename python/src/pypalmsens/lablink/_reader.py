@@ -49,8 +49,6 @@ class Axis:
     dim: str
     # variable holding it
     source: str | None = None
-    # outer dims, outermost first
-    extra_dims: tuple[str, ...] = ()
     # ascending rewrite needed
     sort: bool = False
 
@@ -128,9 +126,9 @@ INDEX_SIGNALS = {
 }
 
 RANGE_SIGNALS = {
-    'CurrentRange': 'A',
-    'PotentialRange': 'V',
-    'WE2CurrentRange': 'A',
+    'CurrentRange',
+    'PotentialRange',
+    'WE2CurrentRange',
 }
 
 
@@ -416,6 +414,7 @@ ARRAY_NAMES = {
     'ACPotential': 'ac_potential',
     'ACWE2Current': 'ac_we2_current',
     'DCWE2Current': 'dc_we2_current',
+    'WE2CurrentRange': 'we2_current_range',
     'ACWECEPotential': 'ac_we_ce_potential',
     'DCWECEPotential': 'dc_we_ce_potential',
     'ACRECEPotential': 'ac_re_ce_potential',
@@ -442,7 +441,7 @@ AXIS_POLICY: dict[str, Axis] = {
     'CC': Axis('time_rel', 'time_rel'),
     'PAD': Axis('time_rel', 'time_rel'),
     'MPAD': Axis('time_rel', 'time_rel'),
-    'MA': Axis('time_rel', 'time_rel', extra_dims=()),
+    'MA': Axis('time_rel', 'time_rel'),
     'MP': Axis('time_rel', 'time_rel'),
     'MM': Axis('time_rel', 'time_rel'),
     # frequency
@@ -457,7 +456,9 @@ AXIS_POLICY: dict[str, Axis] = {
 }
 
 
-def _is_monotonic(v) -> bool:
+def _is_monotonic(v: np.ndarray) -> bool:
+    if len(v) < 2:
+        return False
     d = np.diff(v.astype(float))
     return bool((d > 0).all() or (d < 0).all())
 
@@ -482,9 +483,9 @@ def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
 
 
 def same_signals(datasets: list[xr.Dataset]) -> bool:
-    """True when every dataset carries the same variables and dimensions."""
+    """True when every dataset carries the same variables and dimension sizes."""
     keys = [{k for k in ds.data_vars} for ds in datasets]
-    dims = {tuple(ds.sizes) for ds in datasets}
+    dims = {tuple(ds.sizes.items()) for ds in datasets}
     return len(dims) == 1 and all(k == keys[0] for k in keys) and bool(keys[0])
 
 
@@ -571,5 +572,5 @@ class RawDatasetReader:
         return xr.Dataset(
             data_vars=data_vars,
             coords={POINT: np.arange(n_points)},
-            attrs={'dataset.id': dataset_id, 'dataset.n_points': n_points},
+            attrs={'dataset.id': str(dataset_id), 'dataset.n_points': n_points},
         )

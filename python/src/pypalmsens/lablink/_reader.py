@@ -16,6 +16,8 @@ from ._data import _camel_to_snake
 
 logger = logging.getLogger(__name__)
 
+DecodedArray = tuple[str, np.ndarray | None, dict[str, Any]]
+
 
 def _decode_range(pairs: np.ndarray) -> np.ndarray:
     """(mantissa, exponent) int32 pairs -> physical value: (500, -3) -> 0.5."""
@@ -533,7 +535,7 @@ def _parse_array(
     array_type: str,
     buffer: bytes,
     dataset_id: UUID,
-) -> tuple[str, np.ndarray | None, dict[str, Any]]:
+) -> DecodedArray:
     """Decode buffers into a variable name, values, and metadata.
 
     `array_type` is the `DataValueType` name.
@@ -573,7 +575,7 @@ def _parse_array(
 
 
 def _assemble_dataset(
-    decoded: list[tuple[str, np.ndarray | None, dict[str, Any]]],
+    decoded: list[DecodedArray],
     *,
     point_count: int,
     dataset_id: UUID,
@@ -616,9 +618,7 @@ class RawDatasetReader:
         response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')
         return response.content
 
-    async def array(
-        self, dataset_id: UUID, raw_array: DataArrayResult
-    ) -> tuple[str, np.ndarray | None, dict[str, Any]]:
+    async def array(self, dataset_id: UUID, raw_array: DataArrayResult) -> DecodedArray:
         buffer = await self._fetch(dataset_id, raw_array.DataValuesId)
         return _parse_array(raw_array.DataValueType.name, buffer, dataset_id)
 

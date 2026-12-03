@@ -16,14 +16,12 @@ from typing import Any, Self
 import numpy as np
 import xarray as xr
 
-from pypalmsens.lablink._reader import _same_signals, promote, RawDatasetReader
-
 from ..types import MethodTypeCompatible
 from ._client import HttpClient
 from ._data import build_attrs
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
 from ._measurement import Measurement, MeasurementJob
-from ._reader import read
+from ._reader import RawDatasetReader, promote, same_signals
 from .models import LablinkInfo
 from .models._method_mapper import to_payload
 from .models._public import MeasurementInfo, UserInfo
@@ -247,10 +245,9 @@ class Session:
         root_attrs = build_attrs(raw_info)
         technique_id = root_attrs['measurement.type']
 
-        datasets = await read(client=self._http, raw_datasets=raw_info.RawDataSets)
-
-        # reader = RawDatasetReader(self._http)
-        # datasets = await asyncio.gather(*(reader.dataset(raw) for raw in raw_info.RawDataSets))
+        reader = RawDatasetReader(self._http)
+        tasks = [reader.dataset(raw) for raw in raw_info.RawDataSets]
+        datasets = await asyncio.gather(*tasks)
 
         datasets = [promote(ds, technique_id=technique_id) for ds in datasets]
 
@@ -263,7 +260,7 @@ class Session:
             ds.attrs.update(root_attrs)
             return ds
 
-        if _same_signals(datasets):
+        if same_signals(datasets):
             ds = xr.concat(
                 datasets,
                 dim='scan',
@@ -279,7 +276,6 @@ class Session:
         tree = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
         tree.attrs.update(root_attrs)
         return tree
-
 
     async def start_measurement(
         self, instruments: Sequence[InstrumentClaim], *, method: MethodTypeCompatible

@@ -1,53 +1,25 @@
 from __future__ import annotations
 
-from pypalmsens.lablink.models._wire import RawDataSetResult
-from pypalmsens.lablink._client import HttpClient
+import asyncio
+import logging
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 import numpy as np
 import xarray as xr
 
+from pypalmsens.lablink._client import HttpClient
+from pypalmsens.lablink.models._wire import DataArrayResult, RawDataSetResult
+
 from ._data import _camel_to_snake
+
+logger = logging.getLogger(__name__)
 
 
 def _decode_range(pairs: np.ndarray) -> np.ndarray:
     """(mantissa, exponent) int32 pairs -> physical value: (500, -3) -> 0.5."""
     return pairs[:, 0].astype(np.float64) * np.power(10.0, pairs[:, 1].astype(np.int64))
-
-
-FLOAT64_SIGNALS = {
-    'AppliedPotential',
-    'MeasuredPotential',
-    'AppliedCurrent',
-    'MeasuredCurrent',
-    'AuxiliaryPotential',
-    'ReverseCurrent',
-    'ForwardCurrent',
-    'Charge',
-    'Frequency',
-    'ACPotential',
-    'ACCurrent',
-    'ImpedanceMagnitude',
-    'ImpedanceReal',
-    'ImpedanceImaginary',
-    'ImpedancePhase',
-    'AdmittanceMagnitude',
-    'AdmittanceReal',
-    'AdmittanceImaginary',
-    'CapacitanceReal',
-    'CapacitanceImaginary',
-    'CapacitanceSeries',
-}
-STATUS_SIGNALS = {
-    'TimingStatus',
-    'CurrentReadingStatus',
-    'PotentialReadingStatus',
-    'ForwardCurrentReadingStatus',
-    'ReverseCurrentReadingStatus',
-}
-INDEX_SIGNALS = {'Index', 'CycleIndex', 'LevelIndex'}
-RANGE_SIGNALS = {'CurrentRange': 'A', 'PotentialRange': 'V'}
 
 
 def _timing_status() -> dict[str, Any]:
@@ -69,6 +41,97 @@ def _reading_status(key: str) -> dict[str, Any]:
         'flag_meanings': 'OK Overload Underload OverloadWarning',
         'comment': 'integer flag',
     }
+
+
+@dataclass(frozen=True)
+class Axis:
+    # dimension to promote to
+    dim: str
+    # variable holding it
+    source: str | None = None
+    # outer dims, outermost first
+    extra_dims: tuple[str, ...] = ()
+    # ascending rewrite needed
+    sort: bool = False
+
+
+POINT = 'point'
+
+FLOAT64_SIGNALS = {
+    # WE1: applied / measured
+    'AppliedPotential',
+    'MeasuredPotential',
+    'MeasuredWECEPotential',
+    'AppliedCurrent',
+    'MeasuredCurrent',
+    'ForwardCurrent',
+    'ReverseCurrent',
+    'AuxiliaryPotential',
+    # WE2 (bipot)
+    'AppliedWE2Potential',
+    'MeasuredWE2Current',
+    'ForwardWE2Current',
+    'ReverseWE2Current',
+    'ACWE2Current',
+    'DCWE2Current',
+    # nexus-only cell potentials
+    'ACWECEPotential',
+    'DCWECEPotential',
+    'ACRECEPotential',
+    'DCRECEPotential',
+    # charge
+    'Charge',
+    'AccumulatedCharge',
+    'ChargeCapacity',
+    'DischargeCapacity',
+    # AC / EIS signals
+    'Frequency',
+    'ACPotential',
+    'ACCurrent',
+    # EIS responses
+    'ImpedanceMagnitude',
+    'ImpedanceReal',
+    'ImpedanceImaginary',
+    'ImpedancePhase',
+    'AdmittanceMagnitude',
+    'AdmittanceReal',
+    'AdmittanceImaginary',
+    'CapacitanceReal',
+    'CapacitanceImaginary',
+    'CapacitanceSeries',
+    # derivatives / technique-specific
+    'ScpValue',
+    'dEdt',
+    # efficiencies
+    'CoulombicEfficiency',
+    'EnergyEfficiency',
+    'VoltageEfficiency',
+    # custom
+    'Temperature',
+}
+STATUS_SIGNALS = {
+    'TimingStatus',
+    'CurrentReadingStatus',
+    'PotentialReadingStatus',
+    'ForwardCurrentReadingStatus',
+    'ReverseCurrentReadingStatus',
+    'WE2CurrentReadingStatus',
+    'ForwardWE2CurrentReadingStatus',
+    'ReverseWE2CurrentReadingStatus',
+}
+INDEX_SIGNALS = {
+    'CycleIndex',
+    'Index',
+    'LevelIndex',
+    'ScanIndex',
+    'StageIndex',
+}
+
+RANGE_SIGNALS = {
+    'CurrentRange': 'A',
+    'PotentialRange': 'V',
+    'WE2CurrentRange': 'A',
+}
 
 
 SIGNAL_METADATA: dict[str, dict[str, str]] = {
@@ -256,8 +319,14 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
         'long_name': 'imaginary admittance',
         'comment': "Y''",
     },
-    'CapacitanceReal': {'units': 'F', 'long_name': 'real capacitance'},
-    'CapacitanceImaginary': {'units': 'F', 'long_name': 'imaginary capacitance'},
+    'CapacitanceReal': {
+        'units': 'F',
+        'long_name': 'real capacitance',
+    },
+    'CapacitanceImaginary': {
+        'units': 'F',
+        'long_name': 'imaginary capacitance',
+    },
     'CapacitanceSeries': {
         'units': 'F',
         'long_name': 'series capacitance',
@@ -302,11 +371,26 @@ SIGNAL_METADATA: dict[str, dict[str, str]] = {
     'ForwardWE2CurrentReadingStatus': _reading_status('forward_we2_current'),
     'ReverseWE2CurrentReadingStatus': _reading_status('reverse_we2_current'),
     # index
-    'CycleIndex': {'units': '1', 'long_name': 'cycle'},
-    'Index': {'units': '1', 'long_name': 'sample index'},
-    'LevelIndex': {'units': '1', 'long_name': 'step level'},
-    'ScanIndex': {'units': '1', 'long_name': 'scan'},
-    'StageIndex': {'units': '1', 'long_name': 'stage'},
+    'CycleIndex': {
+        'units': '1',
+        'long_name': 'cycle',
+    },
+    'Index': {
+        'units': '1',
+        'long_name': 'sample index',
+    },
+    'LevelIndex': {
+        'units': '1',
+        'long_name': 'step level',
+    },
+    'ScanIndex': {
+        'units': '1',
+        'long_name': 'scan',
+    },
+    'StageIndex': {
+        'units': '1',
+        'long_name': 'stage',
+    },
     # time
     'Timestamp': {
         'units': 's',
@@ -338,18 +422,6 @@ ARRAY_NAMES = {
     'DCRECEPotential': 'dc_re_ce_potential',
     'MeasuredWECEPotential': 'cell_potential',
 }
-
-
-@dataclass(frozen=True)
-class Axis:
-    # dimension to promote to
-    dim: str
-    # variable holding it
-    source: str | None = None
-    # outer dims, outermost first
-    extra_dims: tuple[str, ...] = ()
-    # ascending rewrite needed
-    sort: bool = False
 
 
 AXIS_POLICY: dict[str, Axis] = {
@@ -390,13 +462,6 @@ def _is_monotonic(v) -> bool:
     return bool((d > 0).all() or (d < 0).all())
 
 
-def _same_signals(datasets: list[xr.Dataset]) -> bool:
-    """True when every dataset carries the same variables and dimensions."""
-    keys = [{k for k in ds.data_vars} for ds in datasets]
-    dims = {tuple(ds.sizes) for ds in datasets}
-    return len(dims) == 1 and all(k == keys[0] for k in keys) and bool(keys[0])
-
-
 def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
     """Attach the physical axis as a coordinate and, where legal, a dimension."""
     policy = AXIS_POLICY.get(technique_id)
@@ -416,182 +481,95 @@ def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
     return ds.sortby(src) if policy.sort else ds
 
 
+def same_signals(datasets: list[xr.Dataset]) -> bool:
+    """True when every dataset carries the same variables and dimensions."""
+    keys = [{k for k in ds.data_vars} for ds in datasets]
+    dims = {tuple(ds.sizes) for ds in datasets}
+    return len(dims) == 1 and all(k == keys[0] for k in keys) and bool(keys[0])
+
+
 class RawDatasetReader:
-    def __init__(self, http: HttpClient):
-        self._http = http
+    """
+    Raw dataset reader
 
-    async def _fetch(self, dataset_id: str, values_id: int):
-        response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')
-        return response.content
-
-    async def array(self, data: bytes) -> xr.DataArray:
-        ...
-
-    async def dataset(self, raw: RawDataSetResult) -> xr.Dataset:
-        ...
-
-
-
-POINT = 'point'
-
-
-def _decode_ranges(raw: bytes) -> np.ndarray:
-    return _decode_range(np.frombuffer(raw, dtype='<i4').reshape(-1, 2))
-
-
-def _decode_f8(raw: bytes) -> np.ndarray:
-    return np.frombuffer(raw, dtype='<f8')       # explicit LE, not native '=f8'
-
-
-def _decode_status(raw: bytes) -> np.ndarray:
-    return np.frombuffer(raw, dtype='i1')
-
-
-def _decode_i4(raw: bytes) -> np.ndarray:
-    return np.frombuffer(raw, dtype='<i4')
-
-
-def _decode_timestamp(raw: bytes) -> np.ndarray:
-    return np.frombuffer(raw, dtype='<i8') * 1e-7
-
-
-DECODERS: dict[str, Callable[[bytes], np.ndarray]] = {
-    **{t: _decode_ranges for t in RANGE_SIGNALS},
-    **{t: _decode_f8 for t in FLOAT64_SIGNALS},
-    **{t: _decode_status for t in STATUS_SIGNALS},
-    **{t: _decode_i4 for t in INDEX_SIGNALS},
-    'Timestamp': _decode_timestamp,
-}
-
-
-
-class _RawDatasetReader:
-    """Fetch and decode the raw datasets of one measurement.
-
-    Knows wire encodings and nothing about techniques; returns flat
-    ``(point,)`` Datasets for a later promote step to shape.
     """
 
-    def __init__(self, http) -> None:
+    def __init__(self, http: HttpClient) -> None:
         self._http = http
 
-    async def _fetch(self, dataset_id: str, values_id: int) -> bytes:
+    async def _fetch(self, dataset_id: UUID, values_id: UUID) -> bytes:
         response = await self._http.get(f'DataSets/{dataset_id}/{values_id}')
-        response.raise_for_status()
         return response.content
 
-    async def _array(
-        self, dataset_id: str, raw_array
-    ) -> tuple[str, np.ndarray, dict[str, Any]] | None:
+    async def array(
+        self, dataset_id: UUID, raw_array: DataArrayResult
+    ) -> tuple[str, np.ndarray | None, dict[str, Any]]:
         array_type = raw_array.DataValueType.name
+        values_id = raw_array.DataValuesId
 
-        decoder = DECODERS.get(array_type)
-        if decoder is None:
+        buffer = await self._fetch(dataset_id, values_id)
+
+        attrs = SIGNAL_METADATA.get(array_type, {})
+        name = ARRAY_NAMES.get(array_type, _camel_to_snake(array_type))
+
+        if array_type in RANGE_SIGNALS:
+            pairs = np.frombuffer(buffer, dtype='<i4').reshape(-1, 2)
+            data = _decode_range(pairs)
+
+        elif array_type in FLOAT64_SIGNALS:
+            # explicit LE, not native '=f8'
+            data = np.frombuffer(buffer, dtype='<f8')
+
+        elif array_type in STATUS_SIGNALS:
+            data = np.frombuffer(buffer, dtype='i1')
+
+        elif array_type in INDEX_SIGNALS:
+            data = np.frombuffer(buffer, dtype='<i4')
+
+        elif array_type == 'Timestamp':
+            data = np.frombuffer(buffer, dtype='<i8') * 1e-7
+
+        else:
             logger.warning(
-                'unhandled DataValueType %r (dataset %s, values_id %s)',
-                array_type, dataset_id, raw_array.DataValuesId,
+                'unknown data type %r (dataset %s, %d bytes) - hex: %s',
+                array_type,
+                dataset_id,
+                len(buffer),
+                buffer[:32].hex(),
             )
-            return None
+            return (name, None, {})
 
-        raw = await self._fetch(dataset_id, raw_array.DataValuesId)
-        try:
-            data = decoder(raw)
-        except ValueError as exc:
-            logger.warning(
-                'cannot decode %r (dataset %s, %d bytes): %s',
-                array_type, dataset_id, len(raw), exc,
-            )
-            return None
-
-        name = ARRAY_NAMES.get(array_type) or _camel_to_snake(array_type)
-        attrs = dict(SIGNAL_METADATA.get(array_type, {}))
         return name, data, attrs
 
-    async def dataset(self, raw_dataset) -> xr.Dataset:
-        dataset_id = str(raw_dataset.DataSetId)
+    async def dataset(self, raw_dataset: RawDataSetResult) -> xr.Dataset:
+        dataset_id = raw_dataset.DataSetId
 
-        results = await asyncio.gather(*(
-            self._array(dataset_id, ra) for ra in raw_dataset.DataArrays
-        ))
+        tasks = (self.array(dataset_id, array) for array in raw_dataset.DataArrays)
+        results = await asyncio.gather(*tasks)
 
-        data_vars: dict[str, tuple] = {}
+        data_vars: dict[str, tuple[str, np.ndarray, dict[str, Any]]] = {}
         lengths: dict[str, int] = {}
-        for result in results:
-            if result is None:
+
+        for name, data, attrs in results:
+            if data is None:
+                logger.warning('%s: unable to decode signal name %r', dataset_id, name)
                 continue
-            name, data, attrs = result
+
             if name in data_vars:
                 logger.warning(
-                    '%s: duplicate signal name %r; keeping the first array', dataset_id, name
+                    '%s: duplicate signal name %r: keeping the first one', dataset_id, name
                 )
                 continue
+
             data_vars[name] = (POINT, data, attrs)
             lengths[name] = int(data.size)
 
-        n_points = self._resolve_n_points(dataset_id, lengths, raw_dataset)
-        if n_points == 0:
-            logger.warning('%s: no decodable arrays', dataset_id)
+        n_points = raw_dataset.PointCount
+        if not all(n == n_points for n in lengths.values()):
+            logger.warning('array lengths do not match expected number of points: %d', n_points)
 
         return xr.Dataset(
             data_vars=data_vars,
             coords={POINT: np.arange(n_points)},
             attrs={'dataset.id': dataset_id, 'dataset.n_points': n_points},
         )
-
-
-async def read(client: HttpClient, raw_datasets: list[RawDataSetResult]):
-    datasets = []
-
-    for raw_dataset in raw_datasets:
-        n_points = raw_dataset.PointCount
-        dataset_id = str(raw_dataset.DataSetId)
-
-        dataset_attrs: dict[str, Any] = {
-            'dataset.id': dataset_id,
-            'dataset.n_points': n_points,
-        }
-
-        data_vars = {}
-
-        for raw_array in raw_dataset.DataArrays:
-            array_type = raw_array.DataValueType.name
-            values_id = raw_array.DataValuesId
-
-            response = await client.get(f'DataSets/{dataset_id}/{values_id}')
-            raw = response.content
-
-            array_attrs = SIGNAL_METADATA.get(array_type, {})
-            name = ARRAY_NAMES.get(array_type, _camel_to_snake(array_type))
-
-            if array_type in RANGE_SIGNALS:
-                pairs = np.frombuffer(raw, dtype='<i4').reshape(-1, 2)
-                data = _decode_range(pairs)  # A for CurrentRange, V for PotentialRange
-
-            elif array_type in FLOAT64_SIGNALS:
-                data = np.frombuffer(raw, dtype='<f8')  # explicit LE, not native '=f8'
-
-            elif array_type in STATUS_SIGNALS:
-                data = np.frombuffer(raw, dtype='i1')
-
-            elif array_type in INDEX_SIGNALS:
-                data = np.frombuffer(raw, dtype='<i4')
-
-            elif array_type == 'Timestamp':
-                data = np.frombuffer(raw, dtype='<i8') * 1e-7
-
-            else:
-                print(f'Unknown data type: {array_type=}')
-                print('  len:', len(response.content))
-                print('  hex:', response.content[:32].hex())
-                continue
-
-            data_vars[name] = ('point', data, array_attrs)
-
-        ds = xr.Dataset(
-            data_vars=data_vars,
-            coords={'point': np.arange(n_points)},
-            attrs=dataset_attrs,
-        )
-        datasets.append(ds)
-
-    return datasets

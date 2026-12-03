@@ -489,11 +489,125 @@ def same_signals(datasets: list[xr.Dataset]) -> bool:
     return len(dims) == 1 and all(k == keys[0] for k in keys) and bool(keys[0])
 
 
-class RawDatasetReader:
-    """
-    Raw dataset reader
+def combine_datasets(
+    datasets: list[xr.Dataset], *, root_attrs: dict[str, Any], technique_id: str
+) -> xr.Dataset | xr.DataTree:
+    """Promote axes, then merge datasets into one Dataset or a DataTree.
 
+    - a single dataset is returned directly
+    - multiple datasets with matching variables/sizes are concatenated
+      along a new `scan` dimension
+    - everything else becomes a [xarray.DataTree][] of sub-datasets.
+
+    Measurement attributes are attached to the result.
     """
+    datasets = [promote(ds, technique_id) for ds in datasets]
+
+    if not datasets:
+        return xr.Dataset(attrs=dict(root_attrs))
+
+    if len(datasets) == 1:
+        ds = datasets[0]
+        ds.attrs.update(root_attrs)
+        return ds
+
+    if same_signals(datasets):
+        ds = xr.concat(
+            datasets,
+            dim='scan',
+            join='outer',
+            coords='minimal',
+            compat='override',
+            combine_attrs='override',
+        )
+        ds = ds.assign_coords(scan=np.arange(len(datasets)))
+        ds.attrs.update(root_attrs)
+        return ds
+
+    tree = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
+    tree.attrs.update(root_attrs)
+    return tree
+
+
+def _parse_array(
+    array_type: str,
+    buffer: bytes,
+    dataset_id: UUID,
+) -> tuple[str, np.ndarray | None, dict[str, Any]]:
+    """Decode buffers into a variable name, values, and metadata.
+
+    `array_type` is the `DataValueType` name.
+    Unknown types yield `(name, None, {})`.
+    """
+    attrs = SIGNAL_METADATA.get(array_type, {})
+    name = ARRAY_NAMES.get(array_type, _camel_to_snake(array_type))
+
+    if array_type in RANGE_SIGNALS:
+        pairs = np.frombuffer(buffer, dtype='<i4').reshape(-1, 2)
+        data = _decode_range(pairs)
+
+    elif array_type in FLOAT64_SIGNALS:
+        # explicit LE, not native '=f8'
+        data = np.frombuffer(buffer, dtype='<f8')
+
+    elif array_type in STATUS_SIGNALS:
+        data = np.frombuffer(buffer, dtype='i1')
+
+    elif array_type in INDEX_SIGNALS:
+        data = np.frombuffer(buffer, dtype='<i4')
+
+    elif array_type == 'Timestamp':
+        data = np.frombuffer(buffer, dtype='<i8') * 1e-7
+
+    else:
+        logger.warning(
+            'unknown data type %r (dataset %s, %d bytes) - hex: %s',
+            array_type,
+            dataset_id,
+            len(buffer),
+            buffer[:32].hex(),
+        )
+        return (name, None, {})
+
+    return name, data, attrs
+
+
+def _assemble_dataset(
+    decoded: list[tuple[str, np.ndarray | None, dict[str, Any]]],
+    *,
+    point_count: int,
+    dataset_id: UUID,
+) -> xr.Dataset:
+    """Assemble decoded arrays into a Dataset."""
+    data_vars: dict[str, tuple[str, np.ndarray, dict[str, Any]]] = {}
+    lengths: dict[str, int] = {}
+
+    for name, data, attrs in decoded:
+        if data is None:
+            logger.warning('%s: unable to decode signal name %r', dataset_id, name)
+            continue
+
+        if name in data_vars:
+            logger.warning(
+                '%s: duplicate signal name %r: keeping the first one', dataset_id, name
+            )
+            continue
+
+        data_vars[name] = (POINT, data, attrs)
+        lengths[name] = int(data.size)
+
+    if not all(n == point_count for n in lengths.values()):
+        logger.warning('array lengths do not match expected number of points: %d', point_count)
+
+    return xr.Dataset(
+        data_vars=data_vars,
+        coords={POINT: np.arange(point_count)},
+        attrs={'dataset.id': str(dataset_id), 'dataset.n_points': point_count},
+    )
+
+
+class RawDatasetReader:
+    """Fetches raw Lablink arrays and decodes them into xarray objects."""
 
     def __init__(self, http: HttpClient) -> None:
         self._http = http
@@ -505,72 +619,14 @@ class RawDatasetReader:
     async def array(
         self, dataset_id: UUID, raw_array: DataArrayResult
     ) -> tuple[str, np.ndarray | None, dict[str, Any]]:
-        array_type = raw_array.DataValueType.name
-        values_id = raw_array.DataValuesId
-
-        buffer = await self._fetch(dataset_id, values_id)
-
-        attrs = SIGNAL_METADATA.get(array_type, {})
-        name = ARRAY_NAMES.get(array_type, _camel_to_snake(array_type))
-
-        if array_type in RANGE_SIGNALS:
-            pairs = np.frombuffer(buffer, dtype='<i4').reshape(-1, 2)
-            data = _decode_range(pairs)
-
-        elif array_type in FLOAT64_SIGNALS:
-            # explicit LE, not native '=f8'
-            data = np.frombuffer(buffer, dtype='<f8')
-
-        elif array_type in STATUS_SIGNALS:
-            data = np.frombuffer(buffer, dtype='i1')
-
-        elif array_type in INDEX_SIGNALS:
-            data = np.frombuffer(buffer, dtype='<i4')
-
-        elif array_type == 'Timestamp':
-            data = np.frombuffer(buffer, dtype='<i8') * 1e-7
-
-        else:
-            logger.warning(
-                'unknown data type %r (dataset %s, %d bytes) - hex: %s',
-                array_type,
-                dataset_id,
-                len(buffer),
-                buffer[:32].hex(),
-            )
-            return (name, None, {})
-
-        return name, data, attrs
+        buffer = await self._fetch(dataset_id, raw_array.DataValuesId)
+        return _parse_array(raw_array.DataValueType.name, buffer, dataset_id)
 
     async def dataset(self, raw_dataset: RawDataSetResult) -> xr.Dataset:
         dataset_id = raw_dataset.DataSetId
-
-        tasks = (self.array(dataset_id, array) for array in raw_dataset.DataArrays)
-        results = await asyncio.gather(*tasks)
-
-        data_vars: dict[str, tuple[str, np.ndarray, dict[str, Any]]] = {}
-        lengths: dict[str, int] = {}
-
-        for name, data, attrs in results:
-            if data is None:
-                logger.warning('%s: unable to decode signal name %r', dataset_id, name)
-                continue
-
-            if name in data_vars:
-                logger.warning(
-                    '%s: duplicate signal name %r: keeping the first one', dataset_id, name
-                )
-                continue
-
-            data_vars[name] = (POINT, data, attrs)
-            lengths[name] = int(data.size)
-
-        n_points = raw_dataset.PointCount
-        if not all(n == n_points for n in lengths.values()):
-            logger.warning('array lengths do not match expected number of points: %d', n_points)
-
-        return xr.Dataset(
-            data_vars=data_vars,
-            coords={POINT: np.arange(n_points)},
-            attrs={'dataset.id': str(dataset_id), 'dataset.n_points': n_points},
+        decoded = await asyncio.gather(
+            *(self.array(dataset_id, array) for array in raw_dataset.DataArrays)
+        )
+        return _assemble_dataset(
+            decoded, point_count=raw_dataset.PointCount, dataset_id=dataset_id
         )

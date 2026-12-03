@@ -13,7 +13,6 @@ import logging
 from collections.abc import Sequence
 from typing import Any, Self
 
-import numpy as np
 import xarray as xr
 
 from ..types import MethodTypeCompatible
@@ -21,7 +20,7 @@ from ._client import HttpClient
 from ._data import build_attrs
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
 from ._measurement import Measurement, MeasurementJob
-from ._reader import RawDatasetReader, promote, same_signals
+from ._reader import RawDatasetReader, combine_datasets
 from .models import LablinkInfo
 from .models._method_mapper import to_payload
 from .models._public import MeasurementInfo, UserInfo
@@ -246,36 +245,12 @@ class Session:
         technique_id = root_attrs['measurement.type']
 
         reader = RawDatasetReader(self._http)
-        tasks = [reader.dataset(raw) for raw in raw_info.RawDataSets]
-        datasets = await asyncio.gather(*tasks)
-
-        datasets = [promote(ds, technique_id=technique_id) for ds in datasets]
+        datasets = await asyncio.gather(*(reader.dataset(raw) for raw in raw_info.RawDataSets))
 
         if not datasets:
             logger.warning('measurement %r has no RawDataSets', ref)
-            return xr.Dataset(attrs=root_attrs)
 
-        if len(datasets) == 1:
-            ds = datasets[0]
-            ds.attrs.update(root_attrs)
-            return ds
-
-        if same_signals(datasets):
-            ds = xr.concat(
-                datasets,
-                dim='scan',
-                join='outer',
-                coords='minimal',
-                compat='override',
-                combine_attrs='override',
-            )
-            ds = ds.assign_coords(scan=np.arange(len(datasets)))
-            ds.attrs.update(root_attrs)
-            return ds
-
-        tree = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
-        tree.attrs.update(root_attrs)
-        return tree
+        return combine_datasets(datasets, root_attrs=root_attrs, technique_id=technique_id)
 
     async def start_measurement(
         self, instruments: Sequence[InstrumentClaim], *, method: MethodTypeCompatible

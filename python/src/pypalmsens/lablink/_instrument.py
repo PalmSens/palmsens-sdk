@@ -33,6 +33,7 @@ from ..exceptions import MethodIncompatibleError
 from ._measurement import Measurement, MeasurementJob
 from .models._method_mapper import to_payload
 from .models._wire import (
+    BiPotMode,
     CellMode,
     CellState,
     ConfigureInstrumentsProperties,
@@ -490,7 +491,7 @@ class InstrumentClaim(InstrumentReadsMixin):
         mode : str
             Coupling mode: 'constant' or 'offset'.
         """
-        payload = CellMode[mode.capitalize()].value
+        payload = BiPotMode[mode.capitalize()].value
 
         await self._session._http.post(f'/Instrument/{self._serial}/SetBiPotMode', json=payload)
 

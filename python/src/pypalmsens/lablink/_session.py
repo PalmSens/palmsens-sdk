@@ -59,6 +59,7 @@ class Session:
         token: str,
         port: int = 5000,
     ):
+        host = host.rstrip('/')
         self._init(HttpClient(f'{host}:{port}/api/v1', token=token))
 
     @classmethod

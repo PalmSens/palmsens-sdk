@@ -12,7 +12,7 @@ _WORD_BOUNDARY = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
 def humanize(resource_key: str) -> str:
     """Generate readable messages from a resource key.
 
-    'Conflict__InstrumentNoActiveMeasurement' -> 'Instrument no active measurement.'
+    'NotFound__TheInstrumentIsNotFound' -> 'The Instrument Is Not Found.'
     """
     _, name = resource_key.split('__')
     words = _WORD_BOUNDARY.sub(' ', name or resource_key).split()

@@ -17,6 +17,9 @@ outfile = 'schema.strict.json'
 
 # keep `nullable: true` in these models
 KEEP_OPTIONAL: list[tuple[str, str]] = [
+    ('ConfigureInstrumentsProperties', 'MainsFrequency'),
+    ('ConfigureInstrumentsProperties', 'SignalTrain'),
+    ('ConfigureInstrumentsProperties', 'MultiChannelRole'),
     ('DataArrayResult', 'CustomUnit'),
     ('FirmwareVersion', 'CommitId'),
     ('FirmwareVersion', 'ReleaseDate'),

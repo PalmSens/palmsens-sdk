@@ -294,10 +294,14 @@ class Curve:
         return self._inner.MinY
 
     @property
-    def mux_channel(self) -> int:
-        """The corresponding MUX channel number with the curve starting at 0.
-        Return -1 when no MUX channel used."""
-        return self._inner.MuxChannel
+    def mux_channel(self) -> int | None:
+        """The multiplexer channel this curve was measured on.
+
+        Channel numbers are 1-based, matching
+        [pypalmsens.settings.Multiplexer][]`.channels`. Returns None when the
+        data does not contain a multiplexer channel."""
+        channel = self._inner.MuxChannel
+        return channel + 1 if channel >= 0 else None
 
     @property
     def n_points(self) -> int:

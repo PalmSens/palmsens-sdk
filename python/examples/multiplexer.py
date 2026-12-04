@@ -10,10 +10,19 @@ print(instrument)
 
 with ps.connect(instrument) as manager:
     n_multiplexer_channels = manager.initialize_multiplexer('mux8r2')
-    manager.configure_mux8r2()
 
-    for channel in range(n_multiplexer_channels):
-        manager.set_multiplexer_channel(channel)
+    # Configure default settings, this gets overwritten by technique parameters.
+    manager.configure_mux8r2(
+        connect_se_we=False,
+        combine_re_ce=False,
+        common_re_ce=False,
+        unused_we='float',
+    )
+
+    # Channel numbers are 1-based, so they run from 1 up to the channel count
+    # Use this to run a measurement on a specific channel
+    for channel in range(1, n_multiplexer_channels + 1):
+        manager.select_multiplexer_channel(channel)
 
     # When measuring alternatingly the selection is restricted to the first n channels
     altnernating_multiplexer_method = ps.ChronoAmperometry(
@@ -32,6 +41,7 @@ with ps.connect(instrument) as manager:
     measurement = manager.measure(altnernating_multiplexer_method, callback=new_data_callback)
     print(measurement)
 
+    # When measuring consecutively, any channel can be selected
     consecutive_multiplexer_method = ps.SquareWaveVoltammetry(
         begin_potential=-0.5,  # volts
         end_potential=0.5,  # volts

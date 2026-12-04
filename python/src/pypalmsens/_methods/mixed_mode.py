@@ -480,6 +480,7 @@ class MixedMode(
     mixins.PretreatmentMixin,
     mixins.PostMeasurementMixin,
     mixins.DataProcessingMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):

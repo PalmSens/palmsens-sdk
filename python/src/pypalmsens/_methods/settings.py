@@ -1147,16 +1147,19 @@ class Multiplexer(BaseSettings):
     which looks like a simultaneous measurement but is not: only a single
     channel is polarized at the time.
 
+    Multiplexer channel numbers are 1-based everywhere in PyPalmSens,
+    matching the numbering on the multiplexer.
+
     Examples
     --------
-    As a `Multiplexer` instance, consecutive on the first 3 channels:
+    As a `Multiplexer` instance, consecutive on channels 1 to 3:
 
     >>> import pypalmsens as ps
     >>> from pypalmsens.settings import Multiplexer
     >>> method = ps.LinearSweepPotentiometry(
     ...     multiplexer=Multiplexer(
     ...         mode='consecutive',
-    ...         channels=[0,1,2],
+    ...         channels=[1, 2, 3],
     ...         connect_se_we=False,
     ...         combine_re_ce=False,
     ...         common_re_ce=False,
@@ -1169,7 +1172,7 @@ class Multiplexer(BaseSettings):
     >>> method = ps.LinearSweepPotentiometry(
     ...     multiplexer={
     ...         'mode': 'consecutive',
-    ...         'channels': [0,1,2],
+    ...         'channels': [1, 2, 3],
     ...         'connect_se_we': False,
     ...         'combine_re_ce': False,
     ...         'common_re_ce': False,
@@ -1181,7 +1184,7 @@ class Multiplexer(BaseSettings):
 
     >>> method = ps.LinearSweepPotentiometry()
     >>> method.multiplexer.mode = 'consecutive'
-    >>> method.multiplexer.channels = [0,1,2]
+    >>> method.multiplexer.channels = [1, 2, 3]
     >>> method.multiplexer.connect_se_we = False
     >>> method.multiplexer.combine_re_ce = False
     >>> method.multiplexer.common_re_ce = False
@@ -1208,19 +1211,30 @@ class Multiplexer(BaseSettings):
        Any subset of channels may be selected.
     - `alternate`: All selected channels are measured simultaneously by
        rapidly switching between them within each measurement interval.
-       Channels must be consecutive starting from 0 (e.g. [0,1,2,3]).
+       Channels must be consecutive starting from channel 1 (e.g. [1,2,3,4]).
        Only supported by CA, CP, OCP, and (G)EIS.
     """
 
     channels: list[int] = Field(default_factory=list)
     """Set multiplexer channels.
 
-    This is defined as a list of indexes for which channels to enable (max 128).
-    For example, [0,3,7]. In consecutive mode all selections are valid.
+    This is a list of channel numbers to enable (max 128), 1-based and matching
+    the numbering on the multiplexer. For example, [1, 4, 8] enables channels 1,
+    4 and 8. In consecutive mode all selections are valid.
 
-    In alternating mode the first channel must be selected and all other
-    channels should be consecutive (e.g [0,1,2,3]).
+    In alternating mode channel 1 must be selected and the selection must be
+    consecutive (e.g [1,2,3,4]).
     """
+
+    @field_validator('channels')
+    @classmethod
+    def channel_converter(cls, value: list[int]) -> list[int]:
+        for channel in value:
+            if not 1 <= channel <= 128:
+                raise ValueError(
+                    f'Multiplexer channels are 1-based, valid values are 1-128, got {channel}'
+                )
+        return value
 
     connect_se_we: bool = False
     """Connect the sense electrode to the working electrode.

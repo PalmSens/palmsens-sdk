@@ -57,6 +57,8 @@ def test_eis_data_mux_subscans(eis_mux_subscans):
 
     eis = eis_mux_subscans[0]
 
+    assert eis.mux_channel is None
+
     assert str(eis)
 
     assert eis.has_subscans

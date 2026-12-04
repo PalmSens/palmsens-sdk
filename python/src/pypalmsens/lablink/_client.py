@@ -11,12 +11,14 @@ from ._errors import LablinkApiError, build_error
 
 LABLINK_ROOT_CERT = files('pypalmsens.lablink.certs') / 'lablink-root-ca.pem'
 
+MULTI_STATUS = 207
+"""Batch answers: one result per instrument."""
+
 
 class HttpClient:
-    """Thin async wrapper around the Lablink REST API.
+    """Async wrapper around the Lablink REST API.
 
-    The underlying connection pool belongs to one event loop, so keep an
-    instance inside the loop that runs its requests.
+    Use it inside the event loop that runs its requests.
     """
 
     SNI: str = 'lablink.local'
@@ -52,7 +54,18 @@ class HttpClient:
 
         self.last_response = response
 
-        if response.is_error:
+        if response.is_redirect:
+            # Unknown endpoints redirect to the login page: bad path, or bad token.
+            location = response.headers.get('Location', '?')
+            target = f'{method} {self.base_url.path}{path}'
+            problem = f'{response.status_code} redirect to {location} for {target}'
+            raise LablinkApiError(
+                f'{problem}: unknown endpoint, or token rejected',
+                status_code=response.status_code,
+                response=response,
+            )
+
+        if response.is_error or response.status_code == MULTI_STATUS:
             self.raise_from_response(response)
 
         return response
@@ -88,6 +101,13 @@ class HttpClient:
                 status_code=response.status_code,
                 response=response,
             )
+
+        if isinstance(data, list):
+            # One entry per instrument, raise on the first error.
+            for entry in data:
+                if isinstance(entry, dict) and 'exceptionMessage' in entry:
+                    raise build_error(entry)
+            return
 
         if 'exceptionMessage' in data:
             raise build_error(data)

@@ -96,12 +96,16 @@ def build_error(data: Mapping[str, Any]) -> LablinkApiError:
     if params:
         message += f' ({", ".join(map(str, params))})'
 
+    serial = data.get('serial')
+    if serial:
+        message = f'{serial}: {message}'
+
     return cls(
         message,
         status_code=status_code,
         resource_key=key,
         dictionary=dictionary_name or None,
-        serial=data.get('serial'),
+        serial=serial,
         parameters=params,
         response=data,
     )

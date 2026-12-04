@@ -34,7 +34,7 @@ def _reading_status(key: str) -> dict[str, object]:
     return {
         'units': '1',
         'long_name': f'{key} reading status',
-        'flag_values': [0, 1, 2, 4],
+        'flag_values': [0, 1, 2, 3],
         'flag_meanings': 'OK Overload Underload OverloadWarning',
         'comment': 'integer flag',
     }

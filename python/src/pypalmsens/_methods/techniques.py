@@ -51,6 +51,7 @@ class BaseCyclicVoltammetry(
     mixins.EquilibrationTriggersMixin,
     mixins.MeasurementTriggersMixin,
     mixins.DataProcessingMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):
@@ -183,6 +184,7 @@ class FastCyclicVoltammetry(
     mixins.PostMeasurementMixin,
     mixins.IrDropCompensationMixin,
     mixins.DataProcessingMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):
@@ -296,6 +298,7 @@ class ACVoltammetry(
     mixins.EquilibrationTriggersMixin,
     mixins.MeasurementTriggersMixin,
     mixins.DataProcessingMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):
@@ -1377,6 +1380,7 @@ class MultiplePulseAmperometry(
     mixins.PretreatmentMixin,
     mixins.PostMeasurementMixin,
     mixins.DataProcessingMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):
@@ -1707,6 +1711,7 @@ class StrippingChronoPotentiometry(
     mixins.EquilibrationTriggersMixin,
     mixins.MeasurementTriggersMixin,
     mixins.DataProcessingMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):
@@ -2106,6 +2111,7 @@ class ChronoCoulometry(
     mixins.CurrentLimitsMixin,
     mixins.ChargeLimitsMixin,
     mixins.DataProcessingMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):
@@ -2611,6 +2617,7 @@ class FastImpedanceSpectroscopy(
     mixins.PostMeasurementMixin,
     mixins.MeasurementTriggersMixin,
     mixins.EquilibrationTriggersMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):
@@ -3017,6 +3024,7 @@ class FastGalvanostaticImpedanceSpectroscopy(
     mixins.PotentialRangeMixin,
     mixins.PretreatmentMixin,
     mixins.PostMeasurementMixin,
+    mixins.MultiplexerMixin,
     mixins.GeneralMixin,
     BaseTechnique,
 ):

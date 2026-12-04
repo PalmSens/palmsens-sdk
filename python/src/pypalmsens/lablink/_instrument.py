@@ -33,10 +33,14 @@ from ..exceptions import MethodIncompatibleError
 from ._measurement import Measurement, MeasurementJob
 from .models._method_mapper import to_payload
 from .models._wire import (
+    BiPotMode,
     CellMode,
     CellState,
     ConfigureInstrumentsProperties,
+    MainsFrequency,
     MeasuringRange,
+    MultiChannelRole,
+    SignalTrain,
     Volt,
 )
 
@@ -334,44 +338,53 @@ class InstrumentClaim(InstrumentReadsMixin):
             The mains frequency of the power grid couples into the measured current.
             The instrument filters sampling at that frequency.
         signal_train : str or None, optional
-            Speed of the analog input train (e.g. 'lowSpeed', 'highSpeed').
+            Speed of the analog input train (e.g. 'lowspeed', 'highspeed').
         multichannel_role : str or None, optional
             Role for multi-channel mode ('standalone', 'main', 'follower').
         """
-        if mains_frequency == 50:
-            _mains_freq = 'Hz50'
-        elif mains_frequency == 60:
-            _mains_freq = 'Hz60'
-        elif mains_frequency == 'auto':
-            _mains_freq = 'Undefined'
-        else:
-            _mains_freq = None
-
-        if multichannel_role == 'main':
-            _role = 'Master'
-        elif multichannel_role == 'follower':
-            _role = 'Slave'
-        elif multichannel_role == 'standalone':
-            _role = 'Standalone'
-        else:
-            _role = None
-
-        if signal_train:
-            _signal_train = signal_train.capitalize()
-        else:
-            _signal_train = None
-
-        config = ConfigureInstrumentsProperties.model_validate(
+        _MainsFrequency = (
             {
-                'MainsFrequency': _mains_freq,
-                'SignalTrain': signal_train,
-                'MultiChannelRole': _role,
-            }
+                50: MainsFrequency.Hz50,
+                60: MainsFrequency.Hz60,
+                'auto': MainsFrequency.Undefined,
+            }[mains_frequency]
+            if mains_frequency
+            else None
         )
+
+        _SignalTrain = (
+            {
+                'lowspeed': SignalTrain.LowSpeed,
+                'highspeed': SignalTrain.HighSpeed,
+                'maximumrange': SignalTrain.MaximumRange,
+            }[signal_train]
+            if signal_train
+            else None
+        )
+
+        _MultiChannelRole = (
+            {
+                'standalone': MultiChannelRole.Standalone,
+                'main': MultiChannelRole.Master,
+                'follower': MultiChannelRole.Slave,
+            }[multichannel_role]
+            if multichannel_role
+            else None
+        )
+
+        config = ConfigureInstrumentsProperties(
+            MainsFrequency=_MainsFrequency,
+            SignalTrain=_SignalTrain,
+            MultiChannelRole=_MultiChannelRole,
+            HardwareSyncAllowed=False,  # deprecated on the lablink api side
+        )
+
         # TODO: How does the endpoint handle null?
         # If the endpoint treats this as a patch,
         # nulls may clear settings or be rejected
-        payload = config.model_dump(exclude_none=True)
+        # by_alias: the python field names are MainsFrequency_1 & co, which the hub ignores.
+        # mode='json': otherwise the dump carries enum members, which json= cannot encode.
+        payload = config.model_dump(exclude_none=True, by_alias=True, mode='json')
 
         await self._session._http.post(
             f'/Instrument/{self._serial}/ConfigureInstrument', json=payload
@@ -385,7 +398,9 @@ class InstrumentClaim(InstrumentReadsMixin):
         workflow : str
             Name of the workfrow to execute on the instrument.
         """
-        await self._session._http.post(f'/Instrument/{self._serial}/SendScript', json=workflow)
+        await self._session._http.post(
+            f'/Instrument/{self._serial}/SendWorkflow', json=workflow
+        )
 
     async def set_current_range(self, current_range: AllowedCurrentRanges) -> None:
         """Set the current measurement range.
@@ -488,7 +503,7 @@ class InstrumentClaim(InstrumentReadsMixin):
         mode : str
             Coupling mode: 'constant' or 'offset'.
         """
-        payload = CellMode[mode.capitalize()].value
+        payload = BiPotMode[mode.capitalize()].value
 
         await self._session._http.post(f'/Instrument/{self._serial}/SetBiPotMode', json=payload)
 

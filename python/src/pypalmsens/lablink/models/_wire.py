@@ -393,10 +393,10 @@ class ConfigureInstrumentsProperties(BaseModel):
     model_config = ConfigDict(
         extra='ignore',
     )
-    MainsFrequency_1: MainsFrequency = Field(..., alias='MainsFrequency')
-    SignalTrain_1: SignalTrain = Field(..., alias='SignalTrain')
+    MainsFrequency_1: MainsFrequency | None = Field(..., alias='MainsFrequency')
+    SignalTrain_1: SignalTrain | None = Field(..., alias='SignalTrain')
     HardwareSyncAllowed: bool
-    MultiChannelRole_1: MultiChannelRole = Field(..., alias='MultiChannelRole')
+    MultiChannelRole_1: MultiChannelRole | None = Field(..., alias='MultiChannelRole')
 
 
 class DataArrayResult(BaseModel):

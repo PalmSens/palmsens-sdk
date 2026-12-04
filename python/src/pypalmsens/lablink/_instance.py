@@ -26,15 +26,15 @@ class Instance:
 
     Parameters
     ----------
-    address : str, optional
+    host : str, optional
         The address of the instance (default is 'https://127.0.0.1').
     port : int, optional
         Port to use on the instance (default is 5000).
     """
 
-    def __init__(self, address: str = 'https://127.0.0.1', port: int = 5000):
-        self._address = address.rstrip('/')
-        self._http = HttpClient(f'{self._address}/api/v1')
+    def __init__(self, host: str = 'https://127.0.0.1', port: int = 5000):
+        self._host = host.rstrip('/')
+        self._http = HttpClient(f'{self._host}:{port}/api/v1')
         self._info: LablinkInfo | None = None
 
     def __repr__(self) -> str:
@@ -49,7 +49,7 @@ class Instance:
     @property
     def address(self) -> str:
         """The address of the instance."""
-        return str(self._address)
+        return str(self._host)
 
     @property
     def info(self) -> LablinkInfo | None:

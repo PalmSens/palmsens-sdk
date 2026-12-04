@@ -12,7 +12,7 @@ _WORD_BOUNDARY = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
 def humanize(resource_key: str) -> str:
     """Generate readable messages from a resource key.
 
-    'Conflict__InstrumentNoActiveMeasurement' -> 'Instrument no active measurement.'
+    'NotFound__TheInstrumentIsNotFound' -> 'The Instrument Is Not Found.'
     """
     _, name = resource_key.split('__')
     words = _WORD_BOUNDARY.sub(' ', name or resource_key).split()
@@ -64,6 +64,17 @@ _EXCEPTION_MAPPING: dict[str, type[LablinkApiError]] = {
 }
 
 
+def classify(status_code: int | None) -> type[LablinkApiError]:
+    """Error class matching an HTTP status code."""
+    if status_code is None:
+        return LablinkApiError
+    if 400 <= status_code < 500:
+        return LablinkClientError
+    if status_code >= 500:
+        return LablinkServerError
+    return LablinkApiError
+
+
 def build_error(data: Mapping[str, Any]) -> LablinkApiError:
     exc = data.get('exceptionMessage', {})
     key = exc.get('resourceKey')
@@ -71,21 +82,10 @@ def build_error(data: Mapping[str, Any]) -> LablinkApiError:
     dictionary = exc.get('resourceDictionaryName') or ''
     _, _, dictionary_name = dictionary.rpartition('.')
 
-    if key and key in _EXCEPTION_MAPPING:
+    try:
         cls = _EXCEPTION_MAPPING[key]
-
-    elif status_code:
-        if 400 <= status_code < 500:
-            cls = LablinkClientError
-
-        elif status_code >= 500:
-            cls = LablinkServerError
-
-        else:
-            cls = LablinkApiError
-
-    else:
-        cls = LablinkApiError
+    except KeyError:
+        cls = classify(status_code)
 
     try:
         message = _CUSTOM_MESSAGES[key]
@@ -96,12 +96,16 @@ def build_error(data: Mapping[str, Any]) -> LablinkApiError:
     if params:
         message += f' ({", ".join(map(str, params))})'
 
+    serial = data.get('serial')
+    if serial:
+        message = f'{serial}: {message}'
+
     return cls(
         message,
         status_code=status_code,
         resource_key=key,
         dictionary=dictionary_name or None,
-        serial=data.get('serial'),
+        serial=serial,
         parameters=params,
         response=data,
     )

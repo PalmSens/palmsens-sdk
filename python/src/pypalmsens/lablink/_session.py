@@ -74,7 +74,7 @@ class Session:
         self._instrument_info: dict[str, dict[str, Any]] = {}
 
     def __repr__(self) -> str:
-        return f'{type(self).__name__}(host={self._http._client.base_url.host!r}, port={self._http._client.base_url.port})'
+        return f'{type(self).__name__}(host={self._http.base_url.host!r}, port={self._http.base_url.port})'
 
     @property
     def info(self) -> LablinkInfo | None:

@@ -13,10 +13,17 @@ LABLINK_ROOT_CERT = files('pypalmsens.lablink.certs') / 'lablink-root-ca.pem'
 
 
 class HttpClient:
+    """Thin async wrapper around the Lablink REST API.
+
+    The underlying connection pool belongs to one event loop, so keep an
+    instance inside the loop that runs its requests.
+    """
+
     SNI: str = 'lablink.local'
 
     def __init__(self, base_url: str, token: str | None = None):
-        self.last_response: httpx2.Response = None
+        self.last_response: httpx2.Response | None = None
+        self.base_url: httpx2.URL = httpx2.URL(base_url)
 
         # Server uses PalmSens' internal lablink CA (bundled, public)
         # and its certs only cover 'lablink.local', no IPs which is
@@ -27,7 +34,9 @@ class HttpClient:
         ctx = ssl.create_default_context(cafile=str(LABLINK_ROOT_CERT))
         ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
 
-        self._client = httpx2.Client(base_url=base_url, timeout=10.0, verify=ctx)
+        self._client: httpx2.AsyncClient = httpx2.AsyncClient(
+            base_url=self.base_url, timeout=10.0, verify=ctx
+        )
         self._client.headers['Host'] = 'lablink.local'
 
         self._token: str | None = None
@@ -39,7 +48,7 @@ class HttpClient:
         extensions = kwargs.pop('extensions', {})
         extensions['sni_hostname'] = self.SNI
 
-        response = self._client.request(method, path, extensions=extensions, **kwargs)
+        response = await self._client.request(method, path, extensions=extensions, **kwargs)
 
         self.last_response = response
 
@@ -66,7 +75,7 @@ class HttpClient:
         self._token = token
         self._client.headers['Authorization'] = f'Bearer {token}'
 
-    async def close(self):
+    async def close(self) -> None:
         await self._client.aclose()
 
     def raise_from_response(self, response: httpx2.Response) -> None:

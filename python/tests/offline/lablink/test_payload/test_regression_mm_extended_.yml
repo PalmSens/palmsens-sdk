@@ -10,7 +10,7 @@ MethodParameters:
   MaximumCurrentRange: '[0.010]'
   MaximumPotentialRange: '[1]'
   MinimumCurrentRange: '[0.000000100]'
-  MinimumPotentialRange: '[0.001]'
+  MinimumPotentialRange: '[0.100]'
   Name: '["MixedMode"]'
   NumberOfCycles: '[3]'
   PotentialAfterMeasurement: '[0.4]'

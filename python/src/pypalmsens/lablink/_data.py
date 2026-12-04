@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from .._methods import BaseTechnique
+from ._techniques import WIRE_TO_SPEC
 from .models._wire import (
     FirmwareVersionResult,
     HardwareVersionResult,
@@ -17,8 +17,6 @@ from .models._wire import (
 
 SCHEMA_VERSION = 1
 MANUFACTURER = 'PalmSens'
-TECHNIQUE_ACRONYM = {v.__name__.lower(): k.upper() for k, v in BaseTechnique._registry.items()}
-TECHNIQUE_ACRONYM['methodscriptsandbox'] = 'MS'
 
 
 def _to_isodate(v: datetime):
@@ -124,7 +122,7 @@ def build_attrs(wire: MeasurementResult, *, data_origin: str = 'raw') -> dict[st
         'measurement.operator': wire.UserName,
         'measurement.created': _to_isodate(wire.CreatedOn) or '',
         'measurement.modified': _to_isodate(wire.LastModifiedOn) or '',
-        'measurement.type': TECHNIQUE_ACRONYM[wire.Method.Technique.name.lower()],
+        'measurement.type': WIRE_TO_SPEC[wire.Method.Technique].acronym,
         'software.name': 'PyPalmSens',
         'software.version': ps_version,
         'method.id': str(wire.Method.Id),

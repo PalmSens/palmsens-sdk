@@ -7,12 +7,12 @@ import pytest
 from helpers.technique_specs import TECHNIQUE_SPECS
 
 import pypalmsens as ps
+from pypalmsens.lablink._techniques import ID_TO_SPEC, WIRE_TO_SPEC
 from pypalmsens.lablink.models._method_mapper import (
-    _BUILDERS,
-    ID_TO_TECHNIQUE,
     _to_parameters,
     to_payload,
 )
+from pypalmsens.lablink.models._wire import TechniqueId
 from pypalmsens.settings import (
     CurrentLimits,
     CurrentRange,
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
     from pypalmsens._types import MethodType
 
-IMPLEMENTED = sorted(_BUILDERS)
+IMPLEMENTED = sorted(id for id, spec in ID_TO_SPEC.items() if spec.builder is not None)
 _BY_ID: dict[str, MethodType] = {method.id: method for method in TECHNIQUE_SPECS.values()}
 
 
@@ -51,11 +51,23 @@ IMPEDANCE_TECHNIQUES = [
 ]
 
 
+def test_specs_match_techniqueid() -> None:
+    """`_SPECS` must exactly match the `TechniqueId` wire spec."""
+    wire_members = set(TechniqueId)
+    spec_wires = set(WIRE_TO_SPEC)
+
+    missing = wire_members - spec_wires
+    extra = spec_wires - wire_members
+
+    assert not missing, f'technique ids missing from _SPECS: {sorted(m.name for m in missing)}'
+    assert not extra, f'_SPECS wires not in TechniqueId: {sorted(m.name for m in extra)}'
+
+
 @pytest.mark.parametrize('method_id', IMPLEMENTED)
 def test_to_payload_shape(method_id: str) -> None:
     payload = to_payload(type(_BY_ID[method_id])())
 
-    assert payload['Technique'] == ID_TO_TECHNIQUE[method_id].value
+    assert payload['Technique'] == ID_TO_SPEC[method_id].wire.value
     params = cast('dict[str, str]', payload['MethodParameters'])
     assert all(isinstance(value, str) for value in params.values())
     assert all(
@@ -63,7 +75,7 @@ def test_to_payload_shape(method_id: str) -> None:
         for key, value in params.items()
     )
 
-    assert json.loads(params['Name']) == [ID_TO_TECHNIQUE[method_id].value]
+    assert json.loads(params['Name']) == [ID_TO_SPEC[method_id].wire.value]
 
 
 def test_current_range_conversion() -> None:
@@ -310,10 +322,12 @@ def test_stage_limits_nest_and_follow_the_stage_kind() -> None:
     assert 'Stages/1/OpenCircuitStage/UseMinimumCurrentLimit' not in params
 
 
-def test_mixed_mode_potential_ranges_are_the_legacy_defaults() -> None:
+def test_mixed_mode_potential_range_defaults() -> None:
+    # These are not used by MixedMode, but required by the wire model
+    # assert their values cover a wide range of models
     assert 'potential_range' not in ps.MixedMode.model_fields
     params = _to_parameters(ps.MixedMode())
-    assert params['MinimumPotentialRange'] == '0.001'
+    assert params['MinimumPotentialRange'] == '0.100'
     assert params['MaximumPotentialRange'] == '1'
     assert params['StartingPotentialRange'] == '1'
 

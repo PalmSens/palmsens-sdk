@@ -636,6 +636,11 @@ class InstrumentManagerAsync(CapabilitiesMixin, EventsMixin):
     async def set_multiplexer_channel(self, channel: int):
         """Sets the multiplexer channel.
 
+        Measurements and readings will be routed to this channel.
+
+        If you specify [pypalmsens.settings.Multiplexer][] in your technique,
+        those settings will override the channel defined here.
+
         Parameters
         ----------
         channel : int

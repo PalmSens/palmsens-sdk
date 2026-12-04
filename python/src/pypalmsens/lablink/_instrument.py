@@ -385,7 +385,9 @@ class InstrumentClaim(InstrumentReadsMixin):
         workflow : str
             Name of the workfrow to execute on the instrument.
         """
-        await self._session._http.post(f'/Instrument/{self._serial}/SendScript', json=workflow)
+        await self._session._http.post(
+            f'/Instrument/{self._serial}/SendWorkflow', json=workflow
+        )
 
     async def set_current_range(self, current_range: AllowedCurrentRanges) -> None:
         """Set the current measurement range.

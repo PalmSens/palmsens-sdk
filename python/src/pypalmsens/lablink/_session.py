@@ -303,7 +303,7 @@ class Session:
             'InstrumentProperties': {job.serial_number: {} for job in jobs},
         }
 
-        await self._http.post('/Instrument/SkipPreMeasurementStage', json=payload)
+        await self._http.post('/Instruments/SkipPreMeasurementStage', json=payload)
 
     async def pause_measurement(self, jobs: Sequence[MeasurementJob]) -> None:
         """Pause running measurements on the given jobs.
@@ -318,7 +318,7 @@ class Session:
             'InstrumentProperties': {job.serial_number: {} for job in jobs},
         }
 
-        await self._http.post('/Instrument/PauseMeasurement', json=payload)
+        await self._http.post('/Instruments/PauseMeasurement', json=payload)
 
     async def resume_measurement(self, jobs: Sequence[MeasurementJob]) -> None:
         """Resume a measurement that was previously paused.
@@ -333,7 +333,7 @@ class Session:
             'InstrumentProperties': {job.serial_number: {} for job in jobs},
         }
 
-        await self._http.post('/Instrument/ResumeMeasurement', json=payload)
+        await self._http.post('/Instruments/ResumeMeasurement', json=payload)
 
     async def abort_measurement(self, jobs: Sequence[MeasurementJob]) -> None:
         """Abort a running measurement and cancel job.
@@ -348,7 +348,7 @@ class Session:
             'InstrumentProperties': {job.serial_number: {} for job in jobs},
         }
 
-        await self._http.post('/Instrument/AbortMeasurement', json=payload)
+        await self._http.post('/Instruments/AbortMeasurement', json=payload)
 
     async def start_workflow(
         self, instruments: Sequence[InstrumentClaim], *, workflow: str
@@ -369,7 +369,7 @@ class Session:
             },
         }
         payload = SendWorkflowCommand.model_validate(data).model_dump()
-        await self._http.post('/Instrument/SendScript', json=payload)
+        await self._http.post('/Instruments/SendWorkflow', json=payload)
 
     async def list_users(self) -> list[UserInfo]:
         """Get list of users.

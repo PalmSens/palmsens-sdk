@@ -64,6 +64,17 @@ _EXCEPTION_MAPPING: dict[str, type[LablinkApiError]] = {
 }
 
 
+def classify(status_code: int | None) -> type[LablinkApiError]:
+    """Error class matching an HTTP status code."""
+    if status_code is None:
+        return LablinkApiError
+    if 400 <= status_code < 500:
+        return LablinkClientError
+    if status_code >= 500:
+        return LablinkServerError
+    return LablinkApiError
+
+
 def build_error(data: Mapping[str, Any]) -> LablinkApiError:
     exc = data.get('exceptionMessage', {})
     key = exc.get('resourceKey')
@@ -71,21 +82,10 @@ def build_error(data: Mapping[str, Any]) -> LablinkApiError:
     dictionary = exc.get('resourceDictionaryName') or ''
     _, _, dictionary_name = dictionary.rpartition('.')
 
-    if key and key in _EXCEPTION_MAPPING:
+    try:
         cls = _EXCEPTION_MAPPING[key]
-
-    elif status_code:
-        if 400 <= status_code < 500:
-            cls = LablinkClientError
-
-        elif status_code >= 500:
-            cls = LablinkServerError
-
-        else:
-            cls = LablinkApiError
-
-    else:
-        cls = LablinkApiError
+    except KeyError:
+        cls = classify(status_code)
 
     try:
         message = _CUSTOM_MESSAGES[key]

@@ -7,12 +7,45 @@ from typing import Any
 
 import httpx2
 
-from ._errors import LablinkApiError, build_error
+from ._errors import LablinkApiError, build_error, classify
 
 LABLINK_ROOT_CERT = files('pypalmsens.lablink.certs') / 'lablink-root-ca.pem'
 
 MULTI_STATUS = 207
 """Batch answers: one result per instrument."""
+
+
+def _api_error(response: httpx2.Response, message: str) -> LablinkApiError:
+    """Error for a body without an `exceptionMessage`."""
+    return classify(response.status_code)(
+        message,
+        status_code=response.status_code,
+        response=response,
+    )
+
+
+def _body_message(data: object, response: httpx2.Response) -> str:
+    """The most useful text a body without an `exceptionMessage` offers."""
+    if isinstance(data, dict):
+        names = ('title', 'detail', 'Message', 'message')
+        parts = [str(data[name]) for name in names if data.get(name)]
+
+        errors = data.get('errors')
+        if isinstance(errors, dict):
+            parts += [f'{field}: {", ".join(map(str, msgs))}' for field, msgs in errors.items()]
+        else:
+            # Validation answers map a field name to a list of messages.
+            parts += [
+                f'{field}: {msg}'
+                for field, msgs in data.items()
+                if isinstance(msgs, list)
+                for msg in msgs
+            ]
+
+        if parts:
+            return '\n'.join(parts)
+
+    return response.reason_phrase
 
 
 class HttpClient:
@@ -96,11 +129,10 @@ class HttpClient:
         try:
             data = response.json()
         except JSONDecodeError:
-            raise LablinkApiError(
-                f'{response.status_code} {response.reason_phrase}',
-                status_code=response.status_code,
-                response=response,
-            )
+            # Plain-text answers (hub stack traces) still say something useful.
+            lines = response.text.strip().splitlines()
+            detail = lines[0][:120] if lines else response.reason_phrase
+            raise _api_error(response, f'{response.status_code} {detail}')
 
         if isinstance(data, list):
             # One entry per instrument, raise on the first error.
@@ -109,15 +141,7 @@ class HttpClient:
                     raise build_error(entry)
             return
 
-        if 'exceptionMessage' in data:
+        if isinstance(data, dict) and 'exceptionMessage' in data:
             raise build_error(data)
-        elif isinstance(data, dict) and all(
-            isinstance(messages, list) for messages in data.values()
-        ):
-            message = '\n'.join(
-                f'{field}: {msg}' for field, messages in data.items() for msg in messages
-            )
-            raise LablinkApiError(message, response=response)
 
-        else:
-            raise LablinkApiError(response.reason_phrase, response=response)
+        raise _api_error(response, _body_message(data, response))

@@ -111,7 +111,7 @@ def test_curve_properties(curve_dpv):
     assert curve_dpv.min_y == 1.93339
     assert curve_dpv.max_y == 36.5019
 
-    assert curve_dpv.mux_channel == -1
+    assert curve_dpv.mux_channel is None
 
     assert isnan(curve_dpv.ocp_value)
     assert curve_dpv.x_unit == 'V'

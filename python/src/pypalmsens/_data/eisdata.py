@@ -161,9 +161,14 @@ class EISData:
         return self._inner.HasSubScans
 
     @property
-    def mux_channel(self) -> int:
-        """Multiplexer channel this data was measured on."""
-        return self._inner.MuxChannel
+    def mux_channel(self) -> int | None:
+        """Multiplexer channel this data was measured on.
+
+        Channel numbers are 1-based, matching
+        [pypalmsens.settings.Multiplexer][]`.channels`. Returns None when the
+        data does not contain a multiplexer channel."""
+        channel = self._inner.MuxChannel
+        return channel + 1 if channel >= 0 else None
 
     def get_data_for_frequency(self, frequency: int) -> dict[str, DataArray]:
         """Return the data measured at a single frequency.

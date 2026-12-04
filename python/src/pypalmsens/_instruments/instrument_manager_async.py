@@ -553,7 +553,8 @@ class InstrumentManagerAsync(CapabilitiesMixin, EventsMixin):
         Returns
         -------
         channels : int
-            Number of available multiplexes channels
+            Number of available multiplexes channels. Channel numbers are
+            1-based, so they run from 1 to this number.
         """
         mux_model = {
             'mux8': PalmSens.MuxModel.MUX8,
@@ -633,21 +634,29 @@ class InstrumentManagerAsync(CapabilitiesMixin, EventsMixin):
                 self._comm.ClientConnection.SetMuxSettingsAsync(PSComm.MuxType(1), mux_settings)
             )
 
-    async def set_multiplexer_channel(self, channel: int):
-        """Sets the multiplexer channel.
+    async def select_multiplexer_channel(self, channel: int):
+        """Select the multiplexer channel.
 
         Measurements and readings will be routed to this channel.
 
         If you specify [pypalmsens.settings.Multiplexer][] in your technique,
-        those settings will override the channel defined here.
+        those settings override the channel selected here.
 
         Parameters
         ----------
         channel : int
-            Index of the channel to set.
+            Channel number to select, 1-based and matching the numbering on the
+            multiplexer. Call `.initialize_multiplexer()` to get the number of
+            available channels.
         """
+        self.ensure_connection()
+
+        n_channels = self._comm.Capabilities.NumMuxChannels
+        if not 1 <= channel <= n_channels:
+            raise ValueError(f'Multiplexer channel must be 1-{n_channels}, got {channel}')
+
         async with self._lock():
-            await wrap_task(self._comm.ClientConnection.SetMuxChannelAsync(channel))
+            await wrap_task(self._comm.ClientConnection.SetMuxChannelAsync(channel - 1))
 
     async def disconnect(self):
         """Disconnect from the instrument."""

@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 from PalmSens import CorrosionTechniques, Techniques
+from pydantic import ValidationError
 
 import pypalmsens as ps
 from pypalmsens._methods.adapters import technique_adapter
@@ -434,6 +435,23 @@ def test_MultiplexerSettings():
     new_params._import(obj)
 
     assert new_params == params
+
+
+@pytest.mark.parametrize('channels', ([1, 128], [1], []))
+def test_MultiplexerSettings_channel_numbers(channels: list[int]):
+    params = ps.settings.Multiplexer(mode='consecutive', channels=channels)
+
+    obj = Techniques.CyclicVoltammetry()
+    params._export(obj)
+
+    ret = [i + 1 for i, v in enumerate(obj.UseMuxChannel) if v]
+    assert ret == channels
+
+
+@pytest.mark.parametrize('channels', ([0], [0, 1, 2], [129], [-1]))
+def test_MultiplexerSettings_channel_numbers_fail(channels: list[int]):
+    with pytest.raises(ValidationError, match='1-based'):
+        _ = ps.settings.Multiplexer(mode='consecutive', channels=channels)
 
 
 def test_PeakSettings():

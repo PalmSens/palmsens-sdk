@@ -12,7 +12,7 @@ import xarray as xr
 from pypalmsens.lablink._client import HttpClient
 from pypalmsens.lablink.models._wire import DataArrayResult, RawDataSetResult
 
-from ._techniques import COORD_SPEC_BY_ACRONYM
+from ._techniques import ACRONYM_TO_SPEC
 
 logger = logging.getLogger(__name__)
 
@@ -553,21 +553,21 @@ def _is_monotonic(v: np.ndarray) -> bool:
 
 def promote(ds: xr.Dataset, technique_id: str) -> xr.Dataset:
     """Promote the dimension to a coordinate."""
-    spec = COORD_SPEC_BY_ACRONYM.get(technique_id)
-    if spec is None:
+    coord = ACRONYM_TO_SPEC[technique_id].coord
+    if coord is None:
         return ds
 
-    src = spec.source
+    src = coord.source
     if src in ds.data_vars:
         # promote column to coord
         ds = ds.assign_coords({src: ds[src]})
 
     # coordinate-only technique
-    if spec.dim == 'point' or (src not in ds.coords) or (not _is_monotonic(ds[src].values)):
+    if coord.dim == 'point' or (src not in ds.coords) or (not _is_monotonic(ds[src].values)):
         return ds
 
     ds = ds.swap_dims({'point': src})
-    return ds.sortby(src) if spec.sort else ds
+    return ds.sortby(src) if coord.sort else ds
 
 
 def same_signals(datasets: list[xr.Dataset]) -> bool:

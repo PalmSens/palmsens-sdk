@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from .._techniques import TECHNIQUE_BY_ID
+from .._techniques import ID_TO_SPEC
 from ._builders import ParamDict, _GroupValue, _RawWireValue
 
 if TYPE_CHECKING:
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 def _to_parameters(method: MethodTypeCompatible) -> ParamDict:
     """Build the decoded parameter dict for a technique."""
-    spec = TECHNIQUE_BY_ID.get(method.id)
+    spec = ID_TO_SPEC.get(method.id)
     if spec is None or spec.builder is None:
         raise NotImplementedError(f'Lablink does not support technique id {method.id!r}')
 
@@ -62,6 +62,6 @@ def to_payload(method: MethodTypeCompatible) -> dict[str, object]:
     """
     params = _to_parameters(method)
     return {
-        'Technique': TECHNIQUE_BY_ID[method.id].wire.value,
+        'Technique': ID_TO_SPEC[method.id].wire.value,
         'MethodParameters': {key: _serialize(value) for key, value in params.items()},
     }

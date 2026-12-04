@@ -224,16 +224,6 @@ _SPECS: tuple[TechniqueSpec, ...] = (
     ),
 )
 
-_TECHNIQUES: dict[str, TechniqueSpec] = {spec.id: spec for spec in _SPECS}
-TECHNIQUE_BY_ID: dict[str, TechniqueSpec] = _TECHNIQUES
-
-ID_TO_TECHNIQUE: dict[str, TechniqueId] = {spec.id: spec.wire for spec in _SPECS}
+ID_TO_SPEC: dict[str, TechniqueSpec] = {spec.id: spec for spec in _SPECS}
 WIRE_TO_SPEC: dict[TechniqueId, TechniqueSpec] = {spec.wire: spec for spec in _SPECS}
-COORD_SPEC_BY_ACRONYM: dict[str, CoordSpec] = {
-    spec.acronym: spec.coord for spec in _SPECS if spec.coord is not None
-}
-
-
-def acronym_for_wire(wire: TechniqueId) -> str:
-    """`measurement.type` acronym for a wire technique."""
-    return WIRE_TO_SPEC[wire].acronym
+ACRONYM_TO_SPEC: dict[str, TechniqueSpec] = {spec.acronym: spec for spec in _SPECS}

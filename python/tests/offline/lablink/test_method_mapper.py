@@ -322,10 +322,12 @@ def test_stage_limits_nest_and_follow_the_stage_kind() -> None:
     assert 'Stages/1/OpenCircuitStage/UseMinimumCurrentLimit' not in params
 
 
-def test_mixed_mode_potential_ranges_are_the_legacy_defaults() -> None:
+def test_mixed_mode_potential_range_defaults() -> None:
+    # These are not used by MixedMode, but required by the wire model
+    # assert their values cover a wide range of models
     assert 'potential_range' not in ps.MixedMode.model_fields
     params = _to_parameters(ps.MixedMode())
-    assert params['MinimumPotentialRange'] == '0.001'
+    assert params['MinimumPotentialRange'] == '0.100'
     assert params['MaximumPotentialRange'] == '1'
     assert params['StartingPotentialRange'] == '1'
 

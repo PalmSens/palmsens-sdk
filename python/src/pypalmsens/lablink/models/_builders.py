@@ -1124,7 +1124,7 @@ def _build_mixed_mode(method: MethodTypeCompatible) -> ParamDict:
     _add_current_range(p, m.current_range)
     # MixedMode offers no `potential_range` setting, so the legacy `RangingPotential` keeps
     # its own defaults; C# reads them anyway because the technique record requires the triple.
-    p['MinimumPotentialRange'] = _wire_range('1mV')
+    p['MinimumPotentialRange'] = _wire_range('100mV')
     p['MaximumPotentialRange'] = _wire_range('1V')
     p['StartingPotentialRange'] = _wire_range('1V')
     _add_pretreatment(p, m.pretreatment)

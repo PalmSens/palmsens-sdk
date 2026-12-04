@@ -31,20 +31,18 @@ def test_combine_single_returns_dataset() -> None:
     assert dict(out.sizes) == {'point': 3}
 
 
-def test_combine_concat_matching() -> None:
+def test_combine_matching_size_still_trees() -> None:
     a = _dataset('MeasuredCurrent', [1.0, 2.0, 3.0])
     b = _dataset('MeasuredCurrent', [4.0, 5.0, 6.0])
 
     out = combine_datasets([a, b], root_attrs=ROOT, technique_id='LSV')
 
-    assert isinstance(out, xr.Dataset)
-    assert dict(out.sizes) == {'scan': 2, 'point': 3}
+    assert isinstance(out, xr.DataTree)
+    assert sorted(out.children) == ['dataset_0', 'dataset_1']
     assert out.attrs['measurement.id'] == 'm1'
 
-    np.testing.assert_array_equal(out.coords['scan'].values, [0, 1])
-    np.testing.assert_allclose(
-        out['measured_current'].values, [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
-    )
+    np.testing.assert_allclose(out['dataset_0']['measured_current'], [1.0, 2.0, 3.0])
+    np.testing.assert_allclose(out['dataset_1']['measured_current'], [4.0, 5.0, 6.0])
 
 
 def test_combine_tree_when_signals_differ() -> None:
@@ -65,3 +63,14 @@ def test_combine_tree_when_sizes_differ() -> None:
     out = combine_datasets([a, b], root_attrs=ROOT, technique_id='LSV')
 
     assert isinstance(out, xr.DataTree)
+    assert sorted(out.children) == ['dataset_0', 'dataset_1']
+
+
+def test_combine_cv_children_named_scan() -> None:
+    a = _dataset('MeasuredCurrent', [1.0, 2.0, 3.0])
+    b = _dataset('MeasuredCurrent', [4.0, 5.0, 6.0])
+
+    out = combine_datasets([a, b], root_attrs=ROOT, technique_id='CV')
+
+    assert isinstance(out, xr.DataTree)
+    assert sorted(out.children) == ['scan_0', 'scan_1']

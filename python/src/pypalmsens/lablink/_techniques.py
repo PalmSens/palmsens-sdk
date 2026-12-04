@@ -56,6 +56,8 @@ class TechniqueSpec:
     """Defines measurement coordinate dimensions."""
     builder: Callable[[MethodTypeCompatible], ParamDict] | None = None
     """Builds the wire parameter dict for writes; `None` when unsupported."""
+    child_prefix: str = 'dataset'
+    """Prefix for DataTree child names when a technique yields multiple datasets."""
 
     @property
     def acronym(self) -> str:
@@ -101,11 +103,13 @@ _SPECS: tuple[TechniqueSpec, ...] = (
         wire=TechniqueId.CyclicVoltammetry,
         coord=CoordSpec('point', 'applied_potential'),
         builder=_build_cyclicvoltammetry,
+        child_prefix='scan',
     ),
     TechniqueSpec(
         id='fcv',
         wire=TechniqueId.FastCyclicVoltammetry,
         coord=CoordSpec('point', 'applied_potential'),
+        child_prefix='scan',
     ),
     # current sweep
     TechniqueSpec(

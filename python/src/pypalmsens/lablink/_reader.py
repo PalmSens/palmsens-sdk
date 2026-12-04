@@ -580,14 +580,16 @@ def same_signals(datasets: list[xr.Dataset]) -> bool:
 def combine_datasets(
     datasets: list[xr.Dataset], *, root_attrs: dict[str, Any], technique_id: str
 ) -> xr.Dataset | xr.DataTree:
-    """Promote axes, then merge datasets into one Dataset or a DataTree.
+    """Promote axes, then return one Dataset or a DataTree.
 
     - a single dataset is returned directly
-    - multiple datasets with matching variables/sizes are concatenated
-      along a new `scan` dimension
-    - everything else becomes a [xarray.DataTree][] of sub-datasets.
+    - multiple datasets become a [xarray.DataTree][] with one child per run,
+      named `<child_prefix>_{i}` from the technique spec (default `dataset`;
+      CV uses `scan`, one dataset per scan)
 
-    Measurement attributes are attached to the result.
+    Stacking runs of techniques that share signal shape (e.g. multiplexer)
+    should be driven by the technique spec, not inferred from the
+    data. Measurement attributes are attached to the result.
     """
     datasets = [promote(ds, technique_id) for ds in datasets]
 
@@ -599,20 +601,11 @@ def combine_datasets(
         ds.attrs.update(root_attrs)
         return ds
 
-    if same_signals(datasets):
-        ds = xr.concat(
-            datasets,
-            dim='scan',
-            join='outer',
-            coords='minimal',
-            compat='override',
-            combine_attrs='override',
-        )
-        ds = ds.assign_coords(scan=np.arange(len(datasets)))
-        ds.attrs.update(root_attrs)
-        return ds
-
-    tree = xr.DataTree.from_dict({f'dataset_{i}': ds for i, ds in enumerate(datasets)})
+    # Multiple datasets become a tree, one child per run. The prefix comes from
+    # the technique spec (default `dataset`, `scan` for CV). Multiplexer stacking
+    # will be spec-driven later rather than inferred here.
+    prefix = ACRONYM_TO_SPEC[technique_id].child_prefix
+    tree = xr.DataTree.from_dict({f'{prefix}_{i}': ds for i, ds in enumerate(datasets)})
     tree.attrs.update(root_attrs)
     return tree
 

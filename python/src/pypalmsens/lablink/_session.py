@@ -168,6 +168,25 @@ class Session:
         -------
         claims : ClaimBatch
             A batch containing the instrument claims.
+
+        Examples
+        --------
+        As context manager:
+
+        ```python
+        async with session.claim(instruments) as claims:
+            ...
+        ```
+
+        Await directly:
+
+        ```python
+        claims = await session.claim(instruments)
+        try:
+            ...
+        finally:
+            await claims.release()
+        ```
         """
         claims = [
             InstrumentClaim(instrument.serial_number, session=self)
@@ -177,6 +196,10 @@ class Session:
 
     async def release(self, instruments: Sequence[InstrumentClaim]) -> None:
         """Release the given instruments back to Lablink.
+
+        Safe to call after the block already released, after the
+        server released it, or twice by accident. The instrument becomes
+        available to other sessions immediately.
 
         Parameters
         ----------

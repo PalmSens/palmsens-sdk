@@ -198,15 +198,52 @@ class Instrument(InstrumentReadsMixin):
         -------
         claim : InstrumentClaim
             Claimed instrument
+
+        Examples
+        --------
+        As context manager:
+
+        ```python
+        async with instrument.claim() as claim:
+            ...
+        ```
+
+        Await directly:
+
+        ```python
+        claim = await instrument.claim()
+        try:
+            ...
+        finally:
+            await claim.release()
+        ```
         """
         return InstrumentClaim(self._serial, session=self._session, auto_release=auto_release)
 
 
 class InstrumentClaim(InstrumentReadsMixin):
     """
-    A reference to a claimed instrument.
+    Claim an instrument.
 
-    Can also be used as a context manager for a claiming an instrument.
+    There are two ways to acquire a claim:
+
+        # via context manager
+        async with instrument.claim() as claim:
+            ...
+
+        # or await directly
+        claim = await instrument.claim()
+        try:
+            ...
+        finally:
+            await claim.release()
+
+    Prefer `async with`. The claim is released even if the body raises, and
+    before the exception leaves your code. If you await directly, you're
+    responsible for releasing the claim by calling [release][].
+
+    If you lose track of a claim, release it from the Lablink GUI or
+    through [Session.release][pypalmsens.lablink.Session.release].
     """
 
     __slots__: ClassVar[tuple[str, ...]] = (
@@ -252,7 +289,12 @@ class InstrumentClaim(InstrumentReadsMixin):
         return self._serial
 
     async def release(self) -> None:
-        """Release the instrument claim."""
+        """Release the instrument claim.
+
+        Safe to call after the block already released, after the
+        server released it, or twice by accident. The instrument becomes
+        available to other sessions immediately.
+        """
         await self._session._http.post(f'/Instrument/{self._serial}/Unclaim')
 
     async def set_cell_mode(self, mode: Literal['potentiostatic', 'galvanostatic']) -> None:
@@ -544,10 +586,27 @@ class InstrumentClaim(InstrumentReadsMixin):
 
 class InstrumentClaimBatch(Sequence[InstrumentClaim]):
     """
-    A batch of claimed instruments.
+    Claim a batch of instruments.
 
-    Use as an async context manager. All claims are released when the
-    context exits.
+    There are two ways to acquire a claim:
+
+        # via context manager
+        async with session.claim(instrument) as claims:
+            ...
+
+        # or await directly
+        claims = await session.claim(instrument)
+        try:
+            ...
+        finally:
+            await claims.release()
+
+    Prefer `async with`. The claim is released even if the body raises, and
+    before the exception leaves your code. If you await directly, you're
+    responsible for releasing the claim by calling [release][].
+
+    If you lose track of a claim, release it from the Lablink GUI or
+    through [Session.release][pypalmsens.lablink.Session.release].
 
     Parameters
     ----------
@@ -607,7 +666,12 @@ class InstrumentClaimBatch(Sequence[InstrumentClaim]):
         await self.release()
 
     async def release(self) -> None:
-        """Release all instrument claims in this batch."""
+        """Release all instrument claims in this batch.
+
+        Safe to call after the block already released, after the
+        server released it, or twice by accident. The instrument becomes
+        available to other sessions immediately.
+        """
         tasks = [claim.release() for claim in self.claims]
         _ = await asyncio.gather(*tasks)
 

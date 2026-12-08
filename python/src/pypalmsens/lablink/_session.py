@@ -11,8 +11,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from typing import Any, Self
+from typing import Any
 
+import httpx2
 import xarray as xr
 
 from ..types import MethodTypeCompatible
@@ -45,37 +46,41 @@ class Session:
 
     Parameters
     ----------
-    host : str
-        Base URL of the Lablink instance (e.g. 'lablink.example.com').
+    base_url : str
+        Root URL of the instance, e.g. `"http://192.168.0.123"`.
     token : str
         Token used to authenticate API calls.
-    port : int, optional
-        Port for the API server, defaults to 5000.
     """
 
     def __init__(
         self,
-        host: str,
+        base_url: str,
         token: str,
-        port: int = 5000,
     ):
-        host = host.rstrip('/')
-        self._init(HttpClient(f'{host}:{port}/api/v1', token=token))
+        self._base_url = httpx2.URL(base_url)
+        self._http = HttpClient(self._base_url.join('/api/v1'), token=token)
 
-    @classmethod
-    def _from_http(cls, http: HttpClient) -> Self:
-        obj = cls.__new__(cls)
-        obj._init(http)
-        return obj
-
-    def _init(self, http: HttpClient) -> None:
-        self._http = http
         self._info: LablinkInfo | None = None
         self._instruments: list[Instrument] = []
         self._instrument_info: dict[str, dict[str, Any]] = {}
 
+    @property
+    def base_url(self) -> str:
+        """Base URL of the session instance."""
+        return str(self._base_url)
+
+    @property
+    def host(self) -> str:
+        """Hostname of the session instance."""
+        return self._base_url.host
+
+    @property
+    def port(self) -> int | None:
+        """Port used to reach the session instance."""
+        return self._base_url.port
+
     def __repr__(self) -> str:
-        return f'{type(self).__name__}(host={self._http.base_url.host!r}, port={self._http.base_url.port})'
+        return f'{type(self).__name__}({str(self._base_url)!r})'
 
     @property
     def info(self) -> LablinkInfo | None:
@@ -233,7 +238,7 @@ class Session:
 
         Parameters
         ----------
-        measurement : MeasurementRef | str
+        ref : MeasurementRef | str
             The measurement to fetch. Can be a MeasurementRef or its string ID.
 
         Returns

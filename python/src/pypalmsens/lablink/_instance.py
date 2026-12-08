@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import warnings
 
+import httpx2
+
 from ._client import HttpClient
 from ._session import Session
 from ._version import SUPPORTED
@@ -26,30 +28,32 @@ class Instance:
 
     Parameters
     ----------
-    host : str, optional
-        The address of the instance (default is 'https://127.0.0.1').
-    port : int, optional
-        Port to use on the instance (default is 5000).
+    base_url : str
+        Root URL of the instance, e.g. `"http://192.168.0.123"`.
     """
 
-    def __init__(self, host: str = 'https://127.0.0.1', port: int = 5000):
-        self._host = host.rstrip('/')
-        self._http = HttpClient(f'{self._host}:{port}/api/v1')
+    def __init__(self, base_url: str):
+        self._base_url = httpx2.URL(base_url)
+        self._http = HttpClient(self._base_url.join('/api/v1'))
         self._info: LablinkInfo | None = None
 
-    def __repr__(self) -> str:
-        s = []
-
-        if self._info:
-            s.append(f'name={self._info.name!r}')
-        s.append(f'address={self.address!r}')
-
-        return f'{type(self).__name__}({", ".join(s)})'
+    @property
+    def base_url(self) -> str:
+        """Base URL of the instance."""
+        return str(self._base_url)
 
     @property
-    def address(self) -> str:
-        """The address of the instance."""
-        return str(self._host)
+    def host(self) -> str:
+        """Hostname of the instance."""
+        return self._base_url.host
+
+    @property
+    def port(self) -> int | None:
+        """Port used to reach the instance."""
+        return self._base_url.port
+
+    def __repr__(self) -> str:
+        return f'{type(self).__name__}({str(self._base_url)!r})'
 
     @property
     def info(self) -> LablinkInfo | None:
@@ -74,7 +78,7 @@ class Instance:
         self._info = LablinkInfo.from_wire(data.json())
         if not self._info.is_supported:
             msg = (
-                f'LabLink instance at {self.address} reports version {self._info.version}. '
+                f'LabLink instance at {self.base_url} reports version {self._info.version}. '
                 f'This version of pypalmsens supports {SUPPORTED}. '
                 'Calls may fail or behave unexpectedly. '
                 'Upgrade pypalmsens or the LabLink server.'
@@ -118,5 +122,4 @@ class Instance:
         data = await self._http.post('/Auth/ApiKey', json=payload)
         auth = AuthResponseModel.model_validate(data.json())
         assert auth.Token
-        self._http.set_token(auth.Token)
-        return Session._from_http(self._http)
+        return Session(base_url=self.base_url, token=auth.Token)

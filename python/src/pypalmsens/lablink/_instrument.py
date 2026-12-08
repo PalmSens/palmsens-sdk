@@ -23,6 +23,9 @@ from typing import (
 
 from typing_extensions import override
 
+from pypalmsens.lablink._measurement import MeasurementJobBatch
+from pypalmsens.lablink.models._wire import EmptyProperty, SimpleInstrumentsCommand
+
 from .._converters import cr_string_to_sig_exp, pr_string_to_sig_exp
 from .._types import (
     AllowedCurrentRanges,
@@ -180,7 +183,7 @@ class Instrument(InstrumentReadsMixin):
         """The serial number of the instrument."""
         return self._serial
 
-    async def claim(self, *, auto_release: bool = False) -> InstrumentClaim:
+    def claim(self, *, auto_release: bool = False) -> InstrumentClaim:
         """Claim this instrument.
 
         The claim is held until you release it, or until the enclosing
@@ -196,9 +199,7 @@ class Instrument(InstrumentReadsMixin):
         claim : InstrumentClaim
             Claimed instrument
         """
-        method = 'Claim' if auto_release else 'ManualClaim'
-        await self._session._http.post(f'/Instrument/{self._serial}/{method}')
-        return InstrumentClaim(self._serial, self._session)
+        return InstrumentClaim(self._serial, session=self._session, auto_release=auto_release)
 
 
 class InstrumentClaim(InstrumentReadsMixin):
@@ -208,11 +209,16 @@ class InstrumentClaim(InstrumentReadsMixin):
     Can also be used as a context manager for a claiming an instrument.
     """
 
-    __slots__: ClassVar[tuple[str, ...]] = ('_serial', '_session')
+    __slots__: ClassVar[tuple[str, ...]] = (
+        '_auto_release',
+        '_serial',
+        '_session',
+    )
 
-    def __init__(self, serial: str, session: Session):
+    def __init__(self, serial: str, *, session: Session, auto_release: bool = False):
         self._serial: str = serial
         self._session: Session = session
+        self._auto_release: bool = auto_release
 
     def __repr__(self) -> str:
         return f'{type(self).__name__}(serial_number={self.serial_number!r})'
@@ -223,7 +229,18 @@ class InstrumentClaim(InstrumentReadsMixin):
     def __hash__(self) -> int:
         return hash(self._serial)
 
+    def _acquire(self) -> asyncio.Task[Self]:
+        method = 'Claim' if self._auto_release else 'ManualClaim'
+        return asyncio.ensure_future(
+            self._session._http.post(f'/Instrument/{self._serial}/{method}')
+        )
+
+    def __await__(self):
+        yield from self._acquire().__await__()
+        return self
+
     async def __aenter__(self) -> Self:
+        await self._acquire()
         return self
 
     async def __aexit__(self, *exc) -> None:
@@ -538,8 +555,16 @@ class InstrumentClaimBatch(Sequence[InstrumentClaim]):
         The list of instrument claims to manage.
     """
 
-    def __init__(self, claims: list[InstrumentClaim]):
+    def __init__(
+        self,
+        claims: list[InstrumentClaim],
+        *,
+        session: Session,
+        auto_release: bool = False,
+    ):
         self.claims: list[InstrumentClaim] = claims
+        self._session: Session = session
+        self._auto_release = auto_release
 
     @override
     def __repr__(self):
@@ -559,13 +584,45 @@ class InstrumentClaimBatch(Sequence[InstrumentClaim]):
     def __len__(self):
         return len(self.claims)
 
-    async def __aenter__(self) -> list[InstrumentClaim]:
-        return self.claims
+    def _acquire(self) -> asyncio.Task[Self]:
+        method = 'Claim' if self._auto_release else 'ManualClaim'
 
-    async def __aexit__(self, *exc_info) -> None:
+        props = {instrument.serial_number: EmptyProperty() for instrument in self}
+        payload = SimpleInstrumentsCommand(
+            InstrumentProperties=props, AllInstrumentsMustSucceed=True
+        )
+        return asyncio.ensure_future(
+            self._session._http.post(f'/Instruments/{method}', json=payload.model_dump())
+        )
+
+    def __await__(self):
+        yield from self._acquire().__await__()
+        return self
+
+    async def __aenter__(self) -> Self:
+        await self._acquire()
+        return self
+
+    async def __aexit__(self, *exc) -> None:
         await self.release()
 
     async def release(self) -> None:
         """Release all instrument claims in this batch."""
         tasks = [claim.release() for claim in self.claims]
         _ = await asyncio.gather(*tasks)
+
+    async def start_measurement(self, method: MethodTypeCompatible) -> MeasurementJobBatch:
+        """Start a measurement on all instruments.
+
+        Parameters
+        ----------
+        method : MethodTypeCompatible
+            The measurement technique and parameters to run.
+
+        Returns
+        -------
+        jobs: MeasurementJobBatch
+            Reference to the batch measurement job
+        """
+        jobs = await self._session.start_measurement(self.claims, method=method)
+        return MeasurementJobBatch(jobs, claims=self)

@@ -149,7 +149,7 @@ class Session:
         await self._get_instruments()
         return self._instruments
 
-    async def claim(
+    def claim(
         self, instruments: Sequence[Instrument], *, auto_release: bool = False
     ) -> InstrumentClaimBatch:
         """Claim multiple instruments.
@@ -169,17 +169,11 @@ class Session:
         claims : ClaimBatch
             A batch containing the instrument claims.
         """
-        method = 'Claim' if auto_release else 'ManualClaim'
-
-        props = {instrument.serial_number: EmptyProperty() for instrument in instruments}
-        payload = SimpleInstrumentsCommand(
-            InstrumentProperties=props, AllInstrumentsMustSucceed=True
-        )
-
-        await self._http.post(f'/Instruments/{method}', json=payload.model_dump())
-
-        claims = [InstrumentClaim(instrument.serial_number, self) for instrument in instruments]
-        return InstrumentClaimBatch(claims)
+        claims = [
+            InstrumentClaim(instrument.serial_number, session=self)
+            for instrument in instruments
+        ]
+        return InstrumentClaimBatch(claims, session=self, auto_release=auto_release)
 
     async def release(self, instruments: Sequence[InstrumentClaim]) -> None:
         """Release the given instruments back to Lablink.
@@ -257,6 +251,25 @@ class Session:
             logger.warning('measurement %r has no RawDataSets', ref)
 
         return combine_datasets(datasets, root_attrs=root_attrs, technique_id=technique_id)
+
+    async def get_measurements_data(
+        self, refs: list[Measurement | str]
+    ) -> list[xr.Dataset | xr.DataTree]:
+        """Fetch multiple measurement by their reference ID.
+
+        Parameters
+        ----------
+        refs : list[MeasurementRef | str]
+            The measurements to fetch. Can be a list of Measurements or their string ID.
+
+        Returns
+        -------
+        list[xr.Dataset | xr.DataTree]
+            A list of the parsed measurement data as an xarray objects.
+        """
+        async with asyncio.TaskGroup() as tg:
+            tasks = [tg.create_task(self.get_measurement_data(ref)) for ref in refs]
+        return [t.result() for t in tasks]
 
     async def start_measurement(
         self, instruments: Sequence[InstrumentClaim], *, method: MethodTypeCompatible

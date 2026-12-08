@@ -74,6 +74,8 @@ nav = [
   { "Lablink" = [{ "Lablink" = [
       "lablink/index.md",
       "lablink/concept.md",
+      "lablink/events.md",
+      "lablink/rm16.md",
       "lablink/status.md",
     ]},
     { "Reference" = [

@@ -34,6 +34,7 @@ KEEP_OPTIONAL: list[tuple[str, str]] = [
     ('LicenseSettingsPatchResult', 'MaximumGEISFrequency'),
     ('LicenseSettingsPatchResult', 'MeasuredPotentialRanges'),
     ('LicenseSettingsPatchResult', 'MinimumAppliedPotential'),
+    ('LicenseSettingsPatchResult', 'SupportsDropDetection'),
     ('MeasurementInstrumentResult', 'MultiChannelId'),
     ('MeasurementInstrumentResult', 'MutliChannelGroupName'),
     ('MeasurementResult', 'IrCompensationResistanceOhm'),

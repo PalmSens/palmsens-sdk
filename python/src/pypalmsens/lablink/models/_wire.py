@@ -466,7 +466,7 @@ class LicenseSettingsPatchResult(BaseModel):
     MaximumAppliedPotential: float | None = None
     MinimumAppliedPotential: float | None = None
     MeasuredPotentialRanges: list[MeasuringRange] | None = None
-    SupportsDropDetection: bool
+    SupportsDropDetection: bool | None = None
     HasBiPot: bool | None = None
     HasIrCompensation: bool | None = None
 

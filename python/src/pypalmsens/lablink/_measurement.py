@@ -29,7 +29,8 @@ class Measurement:
     Holds the GUID of a stored measurement and an optional session link. Every
     measurement run through Lablink is stored on the instance, so the GUID stays
     valid after the measurement finishes. Fetch metadata with [get_info][] and
-    the data with [get_data][].
+    the data with [get_data][]. Turn a stored GUID back into a live reference
+    with [Session.get_measurement][pypalmsens.lablink.Session.get_measurement].
     """
 
     __slots__: ClassVar[tuple[str, ...]] = ('_guid', '_info', '_session')
@@ -77,12 +78,12 @@ class Measurement:
         ------
         ConnectionError
             If this reference is detached from a session. Re-attach it with
-            `Measurement(guid, session=session)`.
+            `await session.get_measurement(guid)`.
         """
         if self._session is None:
             raise ConnectionError(
-                f'This {type(self).__name__} is detached. Reattach it via '
-                'ref = session.get_measurement(ref) before fetching data.'
+                f'This {type(self).__name__} is detached. Reattach it with '
+                'await session.get_measurement(guid) before fetching metadata.'
             )
 
         info = await self._session.get_measurement_info(self.guid)
@@ -104,12 +105,12 @@ class Measurement:
         ------
         ConnectionError
             If this reference is detached from a session. Re-attach it with
-            `Measurement(guid, session=session)`.
+            `await session.get_measurement(guid)`.
         """
         if self._session is None:
             raise ConnectionError(
-                f'This {type(self).__name__} is detached. Reattach it via '
-                'ref = session.get_measurement(ref) before fetching data.'
+                f'This {type(self).__name__} is detached. Reattach it with '
+                'await session.get_measurement(guid) before fetching data.'
             )
         return await self._session.get_measurement_data(self)
 
@@ -120,12 +121,13 @@ class Measurement:
         Raises
         ------
         ConnectionError
-            If this reference is detached from a session.
+            If this reference is detached from a session. Re-attach it with
+            `await session.get_measurement(guid)`.
         """
         if self._session is None:
             raise ConnectionError(
-                f'This {type(self).__name__} is detached. Reattach it via '
-                '`ref = session.get_measurement(ref)` before fetching data.'
+                f'This {type(self).__name__} is detached. Reattach it with '
+                'await session.get_measurement(guid) before deleting.'
             )
         return await self._session._http.delete(f'/Measurements/{self.guid}/Delete')
 

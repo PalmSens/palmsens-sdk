@@ -278,6 +278,36 @@ class Session:
         raw_info = await self._get_measurement_info(ref)
         return MeasurementInfo.from_dto(raw_info)
 
+    async def get_measurement(self, ref: Measurement | str) -> Measurement:
+        """Turn a stored measurement GUID into a reference on this session.
+
+        Measurement references are tied to the session they came from, so this
+        is how you pick a measurement up again: after a restart, from another
+        client, or from a GUID you kept from an earlier run. The metadata is
+        fetched and cached on the returned reference.
+
+        Parameters
+        ----------
+        ref : Measurement | str
+            The measurement GUID, or a reference to re-attach - possibly one
+            that is detached from a session.
+
+        Returns
+        -------
+        Measurement
+            A reference attached to this session, with its
+            [Measurement.info][pypalmsens.lablink.Measurement.info] populated.
+
+        Raises
+        ------
+        LablinkClientError
+            If the instance has no measurement with that GUID.
+        """
+        info = await self.get_measurement_info(ref)
+        measurement = Measurement(info.guid, session=self)
+        measurement._info = info
+        return measurement
+
     async def get_measurement_data(self, ref: Measurement | str) -> xr.Dataset | xr.DataTree:
         """Fetch a specific measurement by its reference ID.
 

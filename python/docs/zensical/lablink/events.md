@@ -15,7 +15,7 @@ pip install signalrcore websockets
 
 `websockets` is an optional dependency for push events. Without it the async client falls back to long polling, which is slower and produces more requests.
 
-## The hub
+## SignalR hub
 
 Every Lablink instance exposes a single hub at `/hub`.
 

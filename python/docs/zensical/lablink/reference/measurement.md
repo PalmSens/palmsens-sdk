@@ -22,6 +22,8 @@ The measurement data API is still work in progress.
 
 - [`Measurement`][pypalmsens.lablink.Measurement]
 - [`MeasurementJob`][pypalmsens.lablink.MeasurementJob]
+- [`MeasurementJob`][pypalmsens.lablink.MeasurementJobBatch]
 
 ::: pypalmsens.lablink.Measurement
 ::: pypalmsens.lablink.MeasurementJob
+::: pypalmsens.lablink.MeasurementJobBatch

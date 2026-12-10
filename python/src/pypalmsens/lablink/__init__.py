@@ -29,7 +29,7 @@ from ._errors import (
 )
 from ._instance import Instance
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
-from ._measurement import Measurement, MeasurementJob
+from ._measurement import Measurement, MeasurementJob, MeasurementJobBatch
 from ._session import Session
 from ._version import SUPPORTED
 
@@ -44,6 +44,7 @@ __all__ = [
     'LablinkServerError',
     'Measurement',
     'MeasurementJob',
+    'MeasurementJobBatch',
     'NoActiveMeasurementError',
     'Session',
     'discover',

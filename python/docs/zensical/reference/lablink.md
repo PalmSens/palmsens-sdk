@@ -21,8 +21,8 @@ async def main():
     # Grab first instrument
     instrument, _* = session.instruments
 
-    async with await session.claim(instrument) as claim:
-        job = await session.start(claim, method=method)
+    async with session.claim(instrument) as claim:
+        job = await claim.start_measurement(method=method)
         measurement = await job
 
     print(measurement)

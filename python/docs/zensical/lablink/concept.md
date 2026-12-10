@@ -85,9 +85,9 @@ await claim.release()
 Operations come in singular/plural pairs. The singular lives on the object (`claim.start_measurement`, `instrument.claim`); the batch lives on the session and works on every item at once.
 
 ```python
-async with await session.claim(instruments) as claims:
-    jobs = await session.start_measurement(claims, method=method)
-    refs = await asyncio.gather(*jobs)
+async with session.claim(instruments) as claims:
+    jobs = await claims.start_measurement(method=method)
+    refs = await jobs
 ```
 
 Notes on batches:

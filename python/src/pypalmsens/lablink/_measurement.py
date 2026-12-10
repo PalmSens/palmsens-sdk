@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import random
-from typing import TYPE_CHECKING, ClassVar
+from collections.abc import Iterator, Sequence
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import xarray as xr
 
@@ -17,7 +18,7 @@ from ._errors import NoActiveMeasurementError
 from .models._public import MeasurementInfo
 
 if TYPE_CHECKING:
-    from ._instrument import InstrumentClaim
+    from ._instrument import InstrumentClaim, InstrumentClaimBatch
     from ._session import Session
 
 
@@ -238,3 +239,82 @@ class MeasurementJob:
     async def resume(self) -> None:
         """Resume the measurement."""
         return await self._claim.resume_measurement()
+
+
+class MeasurementJobBatch(Sequence[MeasurementJob]):
+    """Jobs started by one `start_measurement` call.
+
+    Iterate over the individual jobs, or await to wait for all of them:
+
+        batch = await claims.start_measurement(method=method)
+        measurements = await batch
+    """
+
+    __slots__: ClassVar[tuple[str, ...]] = ('_claims', '_jobs')
+
+    def __init__(
+        self,
+        jobs: Sequence[MeasurementJob],
+        *,
+        claims: InstrumentClaimBatch,
+    ) -> None:
+        self._jobs: tuple[MeasurementJob, ...] = tuple(jobs)
+        self._claims: InstrumentClaimBatch = claims
+
+    def __len__(self) -> int:
+        return len(self._jobs)
+
+    def __getitem__(self, index):
+        return self._jobs[index]
+
+    def __iter__(self) -> Iterator[MeasurementJob]:
+        return iter(self._jobs)
+
+    @property
+    def claims(self) -> InstrumentClaimBatch:
+        """The instrument claims associated with the jobs."""
+        return self._claims
+
+    @property
+    def guids(self) -> tuple[str, ...]:
+        """The unique identifiers of the measurement being performed."""
+        return tuple(job.guid for job in self._jobs)
+
+    @property
+    def serial_numbers(self) -> tuple[str, ...]:
+        """Serial numbers of the instruments carrying out the measurement."""
+        return tuple(job.serial_number for job in self._jobs)
+
+    @property
+    def is_finished(self) -> bool:
+        """True if all measurements have finished."""
+        return all(job.is_finished for job in self._jobs)
+
+    def wait(self, **options: Any) -> asyncio.Task[list[BaseException | Measurement]]:
+        """Wait for the measurement to finish.
+
+        Options are passed to [MeasurementJob.result][].
+        ."""
+        return asyncio.ensure_future(self._collect(options))
+
+    async def _collect(self, options: dict[str, Any]) -> list[BaseException | Measurement]:
+        results = await asyncio.gather(
+            *(job.result(**options) for job in self._jobs),
+            return_exceptions=True,
+        )
+        return results
+
+    def __await__(self):
+        return self.wait().__await__()
+
+    async def abort(self) -> None:
+        """Abort the measurements."""
+        await self._claims._session.abort_measurement(self._jobs)
+
+    async def pause(self) -> None:
+        """Pause the measurements."""
+        await self._claims._session.pause_measurement(self._jobs)
+
+    async def resume(self) -> None:
+        """Resume the measurements."""
+        await self._claims._session.resume_measurement(self._jobs)

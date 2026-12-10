@@ -11,8 +11,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from typing import Any, Self
+from typing import Any
 
+import httpx2
 import xarray as xr
 
 from ..types import MethodTypeCompatible
@@ -45,37 +46,41 @@ class Session:
 
     Parameters
     ----------
-    host : str
-        Base URL of the Lablink instance (e.g. 'lablink.example.com').
+    base_url : str
+        Root URL of the instance, e.g. `"http://192.168.0.123"`.
     token : str
         Token used to authenticate API calls.
-    port : int, optional
-        Port for the API server, defaults to 5000.
     """
 
     def __init__(
         self,
-        host: str,
+        base_url: str,
         token: str,
-        port: int = 5000,
     ):
-        host = host.rstrip('/')
-        self._init(HttpClient(f'{host}:{port}/api/v1', token=token))
+        self._base_url = httpx2.URL(base_url)
+        self._http = HttpClient(self._base_url.join('/api/v1'), token=token)
 
-    @classmethod
-    def _from_http(cls, http: HttpClient) -> Self:
-        obj = cls.__new__(cls)
-        obj._init(http)
-        return obj
-
-    def _init(self, http: HttpClient) -> None:
-        self._http = http
         self._info: LablinkInfo | None = None
         self._instruments: list[Instrument] = []
         self._instrument_info: dict[str, dict[str, Any]] = {}
 
+    @property
+    def base_url(self) -> str:
+        """Base URL of the session instance."""
+        return str(self._base_url)
+
+    @property
+    def host(self) -> str:
+        """Hostname of the session instance."""
+        return self._base_url.host
+
+    @property
+    def port(self) -> int | None:
+        """Port used to reach the session instance."""
+        return self._base_url.port
+
     def __repr__(self) -> str:
-        return f'{type(self).__name__}(host={self._http.base_url.host!r}, port={self._http.base_url.port})'
+        return f'{type(self).__name__}({str(self._base_url)!r})'
 
     @property
     def info(self) -> LablinkInfo | None:
@@ -144,7 +149,7 @@ class Session:
         await self._get_instruments()
         return self._instruments
 
-    async def claim(
+    def claim(
         self, instruments: Sequence[Instrument], *, auto_release: bool = False
     ) -> InstrumentClaimBatch:
         """Claim multiple instruments.
@@ -163,21 +168,38 @@ class Session:
         -------
         claims : ClaimBatch
             A batch containing the instrument claims.
+
+        Examples
+        --------
+        As context manager:
+
+        ```python
+        async with session.claim(instruments) as claims:
+            ...
+        ```
+
+        Await directly:
+
+        ```python
+        claims = await session.claim(instruments)
+        try:
+            ...
+        finally:
+            await claims.release()
+        ```
         """
-        method = 'Claim' if auto_release else 'ManualClaim'
-
-        props = {instrument.serial_number: EmptyProperty() for instrument in instruments}
-        payload = SimpleInstrumentsCommand(
-            InstrumentProperties=props, AllInstrumentsMustSucceed=True
-        )
-
-        await self._http.post(f'/Instruments/{method}', json=payload.model_dump())
-
-        claims = [InstrumentClaim(instrument.serial_number, self) for instrument in instruments]
-        return InstrumentClaimBatch(claims)
+        claims = [
+            InstrumentClaim(instrument.serial_number, session=self)
+            for instrument in instruments
+        ]
+        return InstrumentClaimBatch(claims, session=self, auto_release=auto_release)
 
     async def release(self, instruments: Sequence[InstrumentClaim]) -> None:
         """Release the given instruments back to Lablink.
+
+        Safe to call after the block already released, after the
+        server released it, or twice by accident. The instrument becomes
+        available to other sessions immediately.
 
         Parameters
         ----------
@@ -233,7 +255,7 @@ class Session:
 
         Parameters
         ----------
-        measurement : MeasurementRef | str
+        ref : MeasurementRef | str
             The measurement to fetch. Can be a MeasurementRef or its string ID.
 
         Returns
@@ -252,6 +274,25 @@ class Session:
             logger.warning('measurement %r has no RawDataSets', ref)
 
         return combine_datasets(datasets, root_attrs=root_attrs, technique_id=technique_id)
+
+    async def get_measurements_data(
+        self, refs: list[Measurement | str]
+    ) -> list[xr.Dataset | xr.DataTree]:
+        """Fetch multiple measurement by their reference ID.
+
+        Parameters
+        ----------
+        refs : list[MeasurementRef | str]
+            The measurements to fetch. Can be a list of Measurements or their string ID.
+
+        Returns
+        -------
+        list[xr.Dataset | xr.DataTree]
+            A list of the parsed measurement data as an xarray objects.
+        """
+        async with asyncio.TaskGroup() as tg:
+            tasks = [tg.create_task(self.get_measurement_data(ref)) for ref in refs]
+        return [t.result() for t in tasks]
 
     async def start_measurement(
         self, instruments: Sequence[InstrumentClaim], *, method: MethodTypeCompatible

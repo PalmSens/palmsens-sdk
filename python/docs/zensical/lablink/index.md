@@ -98,7 +98,7 @@ async with await instrument.claim() as claim:
 To claim several instruments at once, use [claim][pypalmsens.lablink.Session.claim]:
 
 ```python
-async with await session.claim(instruments) as claims:
+async with session.claim(instruments) as claims:
     ...
 
 ```

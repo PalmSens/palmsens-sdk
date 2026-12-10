@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 import pytest_asyncio
 from helpers.technique_specs import TECHNIQUE_SPECS
@@ -12,19 +10,19 @@ from pypalmsens._instruments.shared import MethodIncompatibleError
 from pypalmsens.lablink._errors import LablinkClientError
 
 
-@pytest_asyncio.fixture(scope='module')
-async def session():
-    session = await lablink.Instance().login('test', 'test')
+@pytest_asyncio.fixture(scope='module', loop_scope='module')
+async def session(lablink_url: str):
+    session = await lablink.Instance(lablink_url).login('test', 'test')
     _ = await session.list_instruments()
     return session
 
 
-@pytest.mark.asyncio
+@pytest.mark.asyncio(loop_scope='module')
 async def test_start_single(session: lablink.Session):
     [instrument] = session.instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
 
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=method)
         measurement = await job
 
@@ -32,21 +30,20 @@ async def test_start_single(session: lablink.Session):
     assert measurement
 
 
-@pytest.mark.asyncio
+@pytest.mark.asyncio(loop_scope='module')
 async def test_start_many(session: lablink.Session):
     instruments = session.instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
 
-    async with await session.claim(instruments) as claims:
-        jobs = await session.start_measurement(claims, method=method)
-        measurements = await asyncio.gather(*jobs)
+    async with session.claim(instruments) as claims:
+        jobs = await claims.start_measurement(method=method)
+        measurements = await jobs
 
     assert measurements
     assert len(measurements) == len(instruments)
     assert all(job.is_finished for job in jobs)
 
 
-@pytest.mark.asyncio
 def needs_technique_support(technique_id: str):
     """Lablink has no implementation for this technique."""
     return pytest.mark.xfail(
@@ -81,7 +78,7 @@ NO_IMPEDANCE_STAGE = pytest.mark.xfail(
 )
 
 
-@pytest.mark.asyncio
+@pytest.mark.asyncio(loop_scope='module')
 @pytest.mark.parametrize(
     'variant',
     (
@@ -125,7 +122,7 @@ async def test_measurements(session: lablink.Session, variant: str):
     params = TECHNIQUE_SPECS[variant]
 
     [instrument] = session.instruments
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=params)
         measurement = await job
     assert measurement

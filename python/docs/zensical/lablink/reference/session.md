@@ -29,9 +29,10 @@ To work with several instruments at once, use the batch methods on the session.
 ```python
 instruments = await session.list_instruments()
 
-async with await session.claim(instruments) as claims:
-    jobs = await session.start_measurement(claims, method=method)
-    refs = await asyncio.gather(*jobs)   # claims released here
+async with session.claim(instruments) as claims:
+    jobs = await claims.start_measurement(method=method)
+    refs = await jobs  
+    # claims released here
 
 data = [await ref.get_data() for ref in refs]
 ```

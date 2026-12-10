@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -71,6 +72,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     # tag each item with its suite, and partition
     kept: list[pytest.Item] = []
     deselected: list[pytest.Item] = []
+    kept_suites: set[str] = set()
 
     for item in items:
         path = Path(item.path).resolve()
@@ -91,7 +93,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             deselected.append(item)
         else:
             kept.append(item)
+            kept_suites.add(suite.name)
 
     if deselected:
         config.hook.pytest_deselected(items=deselected)
         items[:] = kept
+
+    # the lablink suite requires a running server URL
+    if ('lablink' in kept_suites) and (not os.environ.get('LABLINK_URL')):
+        raise pytest.UsageError(
+            'The lablink suite requires a running server URL. '
+            'Set the LABLINK_URL environment variable, e.g.: '
+            "LABLINK_URL='http://127.0.0.1:5000' pytest -L"
+        )

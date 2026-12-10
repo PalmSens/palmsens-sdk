@@ -16,7 +16,7 @@ import argparse
 import asyncio
 import contextlib
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from zeroconf import IPVersion, ServiceStateChange, Zeroconf
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
@@ -66,7 +66,7 @@ async def _resolve_service_info(
 
 
 async def discover(
-    ip_version: IPVersion = IPVersion.All,
+    ip_version: Literal['all', 'v4', 'v6'] = 'all',
     timeout: float = 10,
 ) -> list[dict[str, Any]]:
     """
@@ -78,9 +78,9 @@ async def discover(
 
     Parameters
     ----------
-    ip_version : IPVersion
+    ip_version : Literal['all', 'v4', 'v6']
         IP protocol version for browsing/name resolution.
-        Defaults to `zeroconf.IPVersion.All`.
+        Defaults to 'all'.
     timeout : float
         How many seconds to browse before stopping. Default is 10.
 
@@ -119,7 +119,13 @@ async def discover(
             tasks.add(task)
             task.add_done_callback(tasks.discard)
 
-    aiozc = AsyncZeroconf(ip_version=ip_version)
+    _ip_version = {
+        'all': IPVersion.All,
+        'v4': IPVersion.V4Only,
+        'v6': IPVersion.V6Only,
+    }[ip_version]
+
+    aiozc = AsyncZeroconf(ip_version=_ip_version)
     browser = AsyncServiceBrowser(
         aiozc.zeroconf, '_lablink._tcp.local.', handlers=[on_service_state_change]
     )

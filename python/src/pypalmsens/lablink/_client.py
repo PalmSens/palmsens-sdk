@@ -56,9 +56,9 @@ class HttpClient:
 
     SNI: str = 'lablink.local'
 
-    def __init__(self, base_url: str, token: str | None = None):
+    def __init__(self, api_base: str | httpx2.URL, token: str | None = None):
         self.last_response: httpx2.Response | None = None
-        self.base_url: httpx2.URL = httpx2.URL(base_url)
+        self.base_url: httpx2.URL = httpx2.URL(api_base)
 
         # Server uses PalmSens' internal lablink CA (bundled, public)
         # and its certs only cover 'lablink.local', no IPs which is

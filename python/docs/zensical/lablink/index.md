@@ -161,6 +161,8 @@ measurements = await session.list_measurements()
 measurement, *_ = measurements
 ```
 
+A GUID you kept from an earlier run works just as well: [get_measurement][pypalmsens.lablink.Session.get_measurement] returns a reference to it, with its metadata already fetched.
+
 ## Measurement data
 
 A reference only carries the measurement's metadata: GUID, name, creation and modification time, and the user who ran it. Fetch the full data with [get_data][pypalmsens.lablink.Measurement.get_data]:

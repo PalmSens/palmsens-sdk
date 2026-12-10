@@ -22,6 +22,7 @@ from ._instance import Instance
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
 from ._measurement import Measurement, MeasurementJob, MeasurementJobBatch
 from ._session import Session
+from ._signalr import MeasurementStage, NotificationLevel, ReadingStatus, TimingStatus
 from ._version import SUPPORTED
 
 __all__ = [
@@ -36,7 +37,11 @@ __all__ = [
     'Measurement',
     'MeasurementJob',
     'MeasurementJobBatch',
+    'MeasurementStage',
     'NoActiveMeasurementError',
+    'NotificationLevel',
+    'ReadingStatus',
     'Session',
+    'TimingStatus',
     'discover',
 ]

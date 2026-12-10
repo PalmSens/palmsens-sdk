@@ -106,8 +106,9 @@ These arrive on a connection that includes `?instrumentId=<serial>`.
 | `ReceiveMeasurementFinished` | A measurement ends normally | none |
 | `ReceiveMeasurementAborted` | A measurement is aborted | none |
 | `ReceiveMeasurementPaused` | The measurement is paused or resumed | `is_paused` (bool) |
-| `ReceiveMeasurementStage` | The measurement moves to another stage | `stage` (int, see below) |
+| `ReceiveMeasurementStage` | The measurement moves to another stage | `stage` ([MeasurementStage](#measurementstage)) |
 | `ReceiveOCPDetermined` | An open-circuit potential is determined | `ocp` (float, volts) |
+
 
 !!! note "Finished or aborted"
 
@@ -157,7 +158,7 @@ Timestamps are .NET `TimeSpan` strings such as `'00:00:01.4500000'`, counted fro
 
 | Event | Triggered when... | Arguments |
 | :--- | :--- | :--- |
-| `ReceiveNotification` | The instrument reports a message or runtime error | `level` (int), `message` (str), optional `exception` (or `None`) |
+| `ReceiveNotification` | The instrument reports a message or runtime error | `level` ([NotificationLevel](#notificationlevel)), `message` (str), optional `exception` (or `None`) |
 
 ### Workflow lifecycle
 
@@ -185,7 +186,7 @@ These arrive on a plain `/hub` connection, without `?instrumentId=`.
 | `ReceiveInstrumentRemoved` | An instrument is detached | none |
 | `ReceiveMeasurementStarted` | A measurement starts on any instrument | `instrument_serial` (str) |
 | `ReceiveMeasurementFinished` | A measurement ends on any instrument | `instrument_serial` (str) |
-| `ReceiveNotification` | The server reports a message | `level` (int), `message` (str), optional `exception` (or `None`) |
+| `ReceiveNotification` | The server reports a message | `level` ([NotificationLevel](#notificationlevel)), `message` (str), optional `exception` (or `None`) |
 
 !!! warning "Same name, different arguments"
 
@@ -195,7 +196,12 @@ These arrive on a plain `/hub` connection, without `?instrumentId=`.
 
 ## Values
 
-The integer arguments map onto enums on the server:
+The integer arguments map onto enums on the server. PyPalmSens exposes them so handlers can decode arguments without magic numbers:
+
+- [MeasurementStage][pypalmsens.lablink.MeasurementStage]
+- [ReadingStatus][pypalmsens.lablink.ReadingStatus]
+- [TimingStatus][pypalmsens.lablink.TimingStatus]
+- [NotificationLevel][pypalmsens.lablink.NotificationLevel]
 
 ### MeasurementStage
 
@@ -209,6 +215,16 @@ The integer arguments map onto enums on the server:
 | 5 | Measurement |
 | 6 | Drop detection |
 | 7 | iR compensation determination |
+
+Usage example:
+
+```python
+from pypalmsens.lablink import MeasurementStage
+
+async def on_stage(args):
+    if MeasurementStage(args[0]) is MeasurementStage.VersusOCP:
+        ...
+```
 
 ### ReadingStatus
 
@@ -228,6 +244,14 @@ The integer arguments map onto enums on the server:
 | 0 | OK |
 | 1 | Over step |
 
+Usage example:
+
+```python
+from pypalmsens.lablink import ReadingStatus
+
+status = ReadingStatus(point['CurrentReadingStatus'])  # e.g. ReadingStatus.OK
+```
+
 ### NotificationLevel
 
 | Value | Meaning |
@@ -238,3 +262,15 @@ The integer arguments map onto enums on the server:
 | 3 | Warning |
 | 4 | Error |
 | 5 | Critical |
+| 6 | None |
+
+Usage example:
+
+```python
+from pypalmsens.lablink import NotificationLevel
+
+async def on_notification(args):
+    level, message, exception = args
+    if level >= NotificationLevel.Warning:
+        print(f'{NotificationLevel(level).name}: {message}')
+```

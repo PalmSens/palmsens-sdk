@@ -300,7 +300,7 @@ class Session:
 
         Raises
         ------
-        LablinkClientError
+        LablinkApiError
             If the instance has no measurement with that GUID.
         """
         info = await self.get_measurement_info(ref)

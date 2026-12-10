@@ -1,6 +1,6 @@
 # Examples
 
-The following examples are also available in the [examples directory](https://github.com/palmsens/palmsens-sdk/tree/main/python).
+The following examples are also available in the [examples directory](https://github.com/palmsens/palmsens-sdk/tree/main/python/examples).
 
 ## Load and save data
 

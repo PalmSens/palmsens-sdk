@@ -1,10 +1,3 @@
-"""Print the SignalR events of a Lablink measurement.
-
-Set LABLINK_URL to your Lablink server before running.
-"""
-
-from __future__ import annotations
-
 import asyncio
 import os
 
@@ -41,7 +34,7 @@ async def main() -> None:
     session = await instance.login('test', 'test')
     instrument, *_ = await session.list_instruments()
 
-    url = await instrument.get_signalr_url()
+    url = instrument.get_signalr_url()
     headers = {'Authorization': f'Bearer {session.token}'}
 
     hub = AIOHubConnectionBuilder().with_url(url, options={'headers': headers}).build()

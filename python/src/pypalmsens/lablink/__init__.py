@@ -2,15 +2,6 @@
 
 from __future__ import annotations
 
-_supported = True
-
-try:
-    import PalmSens.Sdk  # noqa
-except (ImportError, ModuleNotFoundError):
-    _supported = False
-finally:
-    SDK_AVAILABLE = _supported
-
 import importlib.util
 
 _REQUIRED = ('packaging', 'pandas', 'signalrcore', 'xarray', 'zeroconf')

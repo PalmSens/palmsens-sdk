@@ -263,6 +263,10 @@ class MeasurementJobBatch(Sequence[MeasurementJob]):
 
         batch = await claims.start_measurement(method=method)
         measurements = await batch
+
+    Waiting is per job: the result list holds a [Measurement][] for each job
+    that finished, or the exception that job raised. The start itself is
+    all-or-nothing, so a failed start raises and never yields a batch.
     """
 
     __slots__: ClassVar[tuple[str, ...]] = ('_claims', '_jobs')
@@ -306,10 +310,17 @@ class MeasurementJobBatch(Sequence[MeasurementJob]):
         return all(job.is_finished for job in self._jobs)
 
     def wait(self, **options: Any) -> asyncio.Task[list[BaseException | Measurement]]:
-        """Wait for the measurement to finish.
+        """Wait for all measurements in this batch to finish.
 
         Options are passed to [MeasurementJob.result][].
-        ."""
+
+        Returns
+        -------
+        asyncio.Task[list[BaseException | Measurement]]
+            Await it for one entry per job: a [Measurement][] reference, or the
+            exception that job raised. Jobs are waited on independently, so one
+            failing job does not cancel the others.
+        """
         return asyncio.ensure_future(self._collect(options))
 
     async def _collect(self, options: dict[str, Any]) -> list[BaseException | Measurement]:

@@ -14,3 +14,12 @@ review.md
 
 # Release tooling
 changelog-python.md
+
+# Other
+tools/*.txt
+
+# LLM
+plan.md
+agents.md
+AGENTS.md
+.agents

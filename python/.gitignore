@@ -212,6 +212,8 @@ pythonnet-stub-generator
 tmp
 docs/site
 typings/
+*.ipynb_checkpoints
+*.ipynb
 
 # dotnet packages
 Packages

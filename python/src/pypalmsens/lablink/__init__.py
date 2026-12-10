@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 
-_REQUIRED = ('packaging', 'pandas', 'signalrcore', 'xarray', 'zeroconf')
+_REQUIRED = ('packaging', 'xarray', 'zeroconf')
 missing = [dep for dep in _REQUIRED if importlib.util.find_spec(dep) is None]
 if missing:
     exc = ImportError(f'pypalmsens.lablink requires: {", ".join(missing)}')
@@ -22,6 +22,7 @@ from ._instance import Instance
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
 from ._measurement import Measurement, MeasurementJob, MeasurementJobBatch
 from ._session import Session
+from ._signalr import MeasurementStage, NotificationLevel, ReadingStatus, TimingStatus
 from ._version import SUPPORTED
 
 __all__ = [
@@ -36,7 +37,11 @@ __all__ = [
     'Measurement',
     'MeasurementJob',
     'MeasurementJobBatch',
+    'MeasurementStage',
     'NoActiveMeasurementError',
+    'NotificationLevel',
+    'ReadingStatus',
     'Session',
+    'TimingStatus',
     'discover',
 ]

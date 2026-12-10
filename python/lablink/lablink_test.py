@@ -21,8 +21,8 @@ def r(f):
 async def main():
     method = ps.ChronoAmperometry(run_time=5)
 
-    local = lablink.Instance('http://127.0.0.1/')
-    # local = lablink.Instance('http://192.168.178.79:5000')
+    # local = lablink.Instance('http://127.0.0.1/')
+    local = lablink.Instance('http://192.168.178.79:5000')
     info = await local.get_info()
     print(info)
     session = await local.login('test', 'test')
@@ -51,9 +51,10 @@ async def main():
     print(f'Measured {len(data.point)} points.')
 
     # multi:
-    # async with await session.claim(instruments) as claims:
-    # jobs = await session.start_measurement(claims, method=method)
-    # refs = await asyncio.gather(*jobs)   # claims released here
+    # async with session.claim(instruments) as claims:
+    # jobs = await claims.start_measurement(method=method)
+    # refs = await jobs
+    ## claims released here
     # data = [await measurement.get_data() for measurement in refs]
 
     breakpoint()

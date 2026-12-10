@@ -59,7 +59,7 @@ Lablink does not support the setting the [mains/power frequency][pypalmsens.sett
 
 ## Lablink API endpoints
 
-Base route: `api/v1`. `Internal` / `Stable` / `Python` track implementation status.
+Base route: `api/v1`. The _Internal_ and _Python_ columns track the implementation status.
 
 **Total: 67 endpoints.** All endpoints except `Auth` and `Home` require a JWT bearer token.
 
@@ -206,3 +206,66 @@ Path: /Workflows
 |---|---|---|---|---|
 | POST | `/Workflows/Start` | `StartWorkflows` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
 | POST | `/Workflows/{serial}/Abort` | `AbortWorkflow` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+
+## SignalR events
+
+Status of the events the Lablink SignalR hub can push to clients. See [events](events.md) for details.
+
+Instrument events arrive on a `/hub?instrumentId=<serial>` connection, general events on the plain `/hub` connection. Some events exist on both.
+
+Accessing SignalR events requires a JWT bearer token.
+
+### Instrument connection
+
+On `/hub?instrumentId=<serial>`.
+
+| Event | Supported | Notes |
+|---|---|---|
+| `ReceiveMeasurementStarted` | **Yes** | |
+| `ReceiveMeasurementFinished` | **Yes** | |
+| `ReceiveMeasurementAborted` | **Yes** | |
+| `ReceiveMeasurementPaused` | **Yes** | |
+| `ReceiveMeasurementStage` | **Yes** | |
+| `ReceiveOCPDetermined` | **Yes** | |
+| `ReceiveDataSetStarted` | **Yes** | |
+| `ReceiveDataSetFinished` | **Yes** | |
+| `ReceiveData` | **Yes** | |
+| `ReceiveNotification` | **Yes** | |
+| `ReceiveCellState` | No | ui-only |
+| `ReceiveCellMode` | No | ui-only |
+| `ReceiveCurrent` | No | ui-only |
+| `ReceiveBiPotCurrent` | No | ui-only |
+| `ReceivePotential` | No | ui-only |
+| `ReceiveConfiguration` | No | |
+| `ReceiveMeasurementRejectedDueToSize` | No | |
+| `RefreshInstruments` | No | |
+| `ReceiveWorkflowStarted` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveWorkflowFinished` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveWorkflowCommandStarted` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveWorkflowCommandFinished` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveIrCompensationDetermined` | No | ui-only |
+| `ReceiveEisTimeDomainData` | No | raw eis records |
+| `ReceiveEisUnprocessedTimeDomainData` | No | raw eis records |
+| `ReceiveInputRead` | No | internal, testing only |
+| `ReceiveOutputWritten` | No | internal, testing only |
+| `ReceiveCommandSent` | No | internal, testing only |
+| `ReceiveResponseReceived` | No | internal, testing only |
+
+### General connection
+
+On `/hub`.
+
+| Event | Supported | Notes |
+|---|---|---|
+| `ReceiveInstrumentAdded` | **Yes** | |
+| `ReceiveInstrumentRemoved` | **Yes** | |
+| `ReceiveMeasurementStarted` | **Yes** | with instrument serial |
+| `ReceiveMeasurementFinished` | **Yes** | with instrument serial |
+| `ReceiveNotification` | **Yes** | |
+| `ReceiveWorkflowStarted` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveWorkflowFinished` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveMethodsChanged` | No | |
+| `ReceiveInstrumentIsInErrorState` | No | |
+| `ReceiveInstrumentNameChanged` | No | |
+| `ReceiveLablinkNameChanged` | No | |
+| `ReceiveEndpointUserUpdate` | No | |

@@ -89,17 +89,20 @@ class InstrumentReadsMixin:
         info = await self._session.get_instrument_info()
         return info[self._serial]
 
-    async def get_signalr_url(self) -> str:
-        """Return the signal rate URL for this instrument.
+    def get_signalr_url(self) -> str:
+        """Return the signalr URL for this instrument.
+
+        Re-uses the `base_url` defined for the session.
 
         Returns
         -------
         url : str
-            Generated signalr url for this instrument.
+            Signalr url scoped to this instrument.
         """
-        response = await self._session._http.get(f'/Instrument/{self._serial}/GetSignalRUrl')
-        data = response.json()
-        return data['result']
+        url = self._session._base_url.copy_with(
+            path='/hub', params={'instrumentId': self._serial}
+        )
+        return str(url)
 
     async def get_configuration(self) -> dict[str, Any]:
         """Get the current configuration for this instrument.

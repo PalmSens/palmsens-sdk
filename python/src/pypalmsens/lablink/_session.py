@@ -58,6 +58,7 @@ class Session:
         token: str,
     ):
         self._base_url = httpx2.URL(base_url)
+        self._token = token
         self._http = HttpClient(self._base_url.join('/api/v1'), token=token)
 
         self._info: LablinkInfo | None = None
@@ -68,6 +69,11 @@ class Session:
     def base_url(self) -> str:
         """Base URL of the session instance."""
         return str(self._base_url)
+
+    @property
+    def token(self) -> str:
+        """Bearer token used to authenticate this session."""
+        return self._token
 
     @property
     def host(self) -> str:
@@ -95,6 +101,21 @@ class Session:
         data = await self._http.get('/Home/GetInfo')
         self._info = LablinkInfo.from_wire(data.json())
         return self._info
+
+    def get_signalr_url(self) -> str:
+        """Return the lablink-wide SignalR hub URL for this instance.
+
+        Re-uses the base_url defined for the session.
+
+        SignalR URLs scoped to events from a specific instrument can be generated using
+        [Instrument.get_signalr_url][pypalmsens.lablink.Instrument.get_signalr_url].
+
+        Returns
+        -------
+        url : str
+            Signalr url for this session.
+        """
+        return str(self._base_url.copy_with(path='/hub'))
 
     @property
     def instrument_info(self) -> dict[str, dict[str, Any]]:

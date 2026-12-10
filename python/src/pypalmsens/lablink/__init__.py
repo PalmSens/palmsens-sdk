@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 
-_REQUIRED = ('packaging', 'pandas', 'signalrcore', 'xarray', 'zeroconf')
+_REQUIRED = ('packaging', 'xarray', 'zeroconf')
 missing = [dep for dep in _REQUIRED if importlib.util.find_spec(dep) is None]
 if missing:
     exc = ImportError(f'pypalmsens.lablink requires: {", ".join(missing)}')

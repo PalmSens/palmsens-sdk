@@ -64,7 +64,6 @@ develop = [
 
 lablink = [
     "packaging",
-    "signalrcore",
     "xarray",
     "zeroconf",
 ]

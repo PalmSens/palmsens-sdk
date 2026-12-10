@@ -102,6 +102,20 @@ class Session:
         self._info = LablinkInfo.from_wire(data.json())
         return self._info
 
+    def get_signalr_url(self) -> str:
+        """Return the lablink-wide SignalR hub URL for this instance.
+
+        Events that concern the whole instance arrive on this URL.
+        Instrument-specific events are registered on the URL from
+        [Instrument.get_signalr_url][pypalmsens.lablink.Instrument.get_signalr_url].
+
+        Returns
+        -------
+        url : str
+            Hub URL, e.g. `"http://192.168.0.123:5000/hub"`.
+        """
+        return str(self._base_url.copy_with(path='/hub'))
+
     @property
     def instrument_info(self) -> dict[str, dict[str, Any]]:
         """The instrument info from the most recent [get_instrument_info][] call.

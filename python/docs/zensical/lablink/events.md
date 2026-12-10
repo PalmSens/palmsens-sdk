@@ -20,8 +20,15 @@ pip install signalrcore websockets
 Every Lablink instance exposes a single hub at `/hub`.
 
 A plain `/hub` connection receives lablink-wide events, see below.
+Use [Session.get_signalr_url][pypalmsens.lablink.Session.get_signalr_url] to build that URL from your session.
 
-Instrument-specific events can be registered on `/hub?instrumentId=<serial>`, where `<serial>` is the serial number for your channel or instrument. Use [get_signalr_url][pypalmsens.lablink.Instrument.get_signalr_url] to let PyPalmSens build the instrument URL for you:
+```pycon
+>>> await session.get_signalr_url()
+'http://127.0.0.1:5000/hub?instrumentId=ES4LR20B0008'
+```
+
+Instrument-specific events can be registered on `/hub?instrumentId=<serial>`, where `<serial>` is the serial number for your channel or instrument.
+Use [Instrument.get_signalr_url][pypalmsens.lablink.Session.get_signalr_url] for the instrument url:
 
 ```pycon
 >>> await instrument.get_signalr_url()
@@ -33,8 +40,8 @@ Open additional connections to receive events from multiple instruments.
 ## Connecting and registering callbacks
 
 The hub needs the same credentials as the REST API, so pass the bearer token of your
-[Session][pypalmsens.lablink.Session] as an `Authorization` header. Register handlers before
-calling `start()`:
+[Session][pypalmsens.lablink.Session] as an `Authorization` header. The token is only checked
+when the connection opens, so a long-running connection keeps working after the token expires. Register handlers before calling `start()`:
 
 ```python
 import asyncio
@@ -79,6 +86,9 @@ Handler arguments arrive as a plain [list][], in the order given in the tables b
 Both plain functions and coroutine functions are accepted.
 A handler that raises is logged by SignalR and does not break the connection.
 An event nobody subscribes to is simply dropped.
+
+SignalR reconnects automatically after a disconnect: handlers registered with `hub.on()` stay
+registered, but events sent while disconnected are lost.
 
 For synchronous code, use [`HubConnectionBuilder`](https://pypi.org/project/signalrcore/) instead of `AIOHubConnectionBuilder`. The rest of the examples here are unchanged.
 
@@ -141,6 +151,8 @@ For example, a voltammetry run typically starts with `['Timestamp', 'TimingStatu
 
 Timestamps are .NET `TimeSpan` strings such as `'00:00:01.4500000'`, counted from the start of the measurement.
 
+`ReceiveData` reports exactly the same numbers as in [get_data][pypalmsens.lablink.Measurement.get_data], so it is a reliable way to follow a measurement live.
+
 ### Notifications
 
 | Event | Triggered when... | Arguments |
@@ -178,8 +190,8 @@ These arrive on a plain `/hub` connection, without `?instrumentId=`.
 !!! warning "Same name, different arguments"
 
     `ReceiveMeasurementStarted`, `ReceiveMeasurementFinished`, and `ReceiveNotification`
-    exist on both connections. Note that on the instrument connection they carry no
-    serial number, whereas they do on the general connection they do.
+    exist on both connections: on the instrument connection they carry no serial
+    number, on the general connection they do.
 
 ## Values
 
@@ -226,22 +238,3 @@ The integer arguments map onto enums on the server:
 | 3 | Warning |
 | 4 | Error |
 | 5 | Critical |
-
-## Notes
-
-!!! tip "Use the dataset for data"
-
-    `ReceiveData` reports exactly the numbers you get from
-    [get_data][pypalmsens.lablink.Measurement.get_data], so it is the reliable way to follow a
-    measurement live. [get_state][pypalmsens.lablink.Instrument.get_state] reports the
-    instrument's instantaneous values on a different scale, so do not mix the two.
-
-- Only events meant for clients are documented here; see [status](status.md) for the
-  full overview.
-- Only events the server actually emits for the current measurement are delivered.
-- The token is only checked when the hub connection is opened. Long-running connections keep working
-  after the token expires; reconnect periodically if your sessions are short-lived.
-- SignalR reconnects automatically after a disconnect. Handlers you registered with `hub.on()` stay
-  registered across reconnects, but events sent while disconnected are lost.
-- Lablink servers running over plain HTTP need an `http://` hub URL, which
-  [get_signalr_url][pypalmsens.lablink.Instrument.get_signalr_url] derives from your session address.

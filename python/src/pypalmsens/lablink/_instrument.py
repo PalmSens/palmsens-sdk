@@ -21,6 +21,7 @@ from typing import (
     runtime_checkable,
 )
 
+import httpx2
 from typing_extensions import override
 
 from pypalmsens.lablink._measurement import MeasurementJobBatch
@@ -92,6 +93,11 @@ class InstrumentReadsMixin:
     async def get_signalr_url(self) -> str:
         """Return the signal rate URL for this instrument.
 
+        The server reports the URL with its own hostname, which is not
+        necessarily resolvable from your machine. The returned URL uses the
+        same scheme, host, and port as the session you reached the server
+        with, so it can be dialed directly.
+
         Returns
         -------
         url : str
@@ -99,7 +105,12 @@ class InstrumentReadsMixin:
         """
         response = await self._session._http.get(f'/Instrument/{self._serial}/GetSignalRUrl')
         data = response.json()
-        return data['result']
+
+        url = httpx2.URL(data['result'])
+        base = self._session._base_url
+        url = url.copy_with(scheme=base.scheme, host=base.host, port=base.port)
+
+        return str(url)
 
     async def get_configuration(self) -> dict[str, Any]:
         """Get the current configuration for this instrument.

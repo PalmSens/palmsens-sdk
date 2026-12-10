@@ -11,3 +11,5 @@ This example runs a short chronoamperometry on a claimed instrument and prints e
 --8<-- "examples/lablink/signalr_events.py"
 ```
 <!-- fmt: on -->
+
+[:fontawesome-solid-download: signalr_events.py](https://raw.githubusercontent.com/palmsens/palmsens-sdk/refs/heads/main/python/examples/lablink/signalr_events.py){ .md-button .md-button--primary}

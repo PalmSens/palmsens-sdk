@@ -11,8 +11,8 @@ from pypalmsens.lablink._errors import LablinkClientError
 
 
 @pytest_asyncio.fixture(scope='module', loop_scope='module')
-async def session(dev_server: str):
-    session = await lablink.Instance(dev_server).login('test', 'test')
+async def session(lablink_url: str):
+    session = await lablink.Instance(lablink_url).login('test', 'test')
     _ = await session.list_instruments()
     return session
 

@@ -100,9 +100,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         items[:] = kept
 
     # the lablink suite requires a running server URL
-    if ('lablink' in kept_suites) and (not os.environ.get('DEV_SERVER')):
+    if ('lablink' in kept_suites) and (not os.environ.get('LABLINK_URL')):
         raise pytest.UsageError(
             'The lablink suite requires a running server URL. '
-            'Set the DEV_SERVER environment variable, e.g.: '
-            "DEV_SERVER='http://127.0.0.1:5000' pytest -L"
+            'Set the LABLINK_URL environment variable, e.g.: '
+            "LABLINK_URL='http://127.0.0.1:5000' pytest -L"
         )

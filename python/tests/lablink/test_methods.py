@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 import pytest_asyncio
 from helpers.technique_specs import TECHNIQUE_SPECS
@@ -12,14 +10,14 @@ from pypalmsens._instruments.shared import MethodIncompatibleError
 from pypalmsens.lablink._errors import LablinkClientError
 
 
-@pytest_asyncio.fixture(scope="module", loop_scope="module")
-async def session():
-    session = await lablink.Instance().login('test', 'test')
+@pytest_asyncio.fixture(scope='module', loop_scope='module')
+async def session(dev_server: str):
+    session = await lablink.Instance(dev_server).login('test', 'test')
     _ = await session.list_instruments()
     return session
 
 
-@pytest.mark.asyncio(loop_scope="module")
+@pytest.mark.asyncio(loop_scope='module')
 async def test_start_single(session: lablink.Session):
     [instrument] = session.instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
@@ -32,7 +30,7 @@ async def test_start_single(session: lablink.Session):
     assert measurement
 
 
-@pytest.mark.asyncio(loop_scope="module")
+@pytest.mark.asyncio(loop_scope='module')
 async def test_start_many(session: lablink.Session):
     instruments = session.instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
@@ -80,7 +78,7 @@ NO_IMPEDANCE_STAGE = pytest.mark.xfail(
 )
 
 
-@pytest.mark.asyncio(loop_scope="module")
+@pytest.mark.asyncio(loop_scope='module')
 @pytest.mark.parametrize(
     'variant',
     (

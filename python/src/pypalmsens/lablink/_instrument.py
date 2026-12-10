@@ -595,7 +595,7 @@ class InstrumentClaimBatch(Sequence[InstrumentClaim]):
             ...
 
         # or await directly
-        claims = await session.claim(instrument)
+        claims = await session.claim(instruments)
         try:
             ...
         finally:

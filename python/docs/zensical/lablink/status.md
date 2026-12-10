@@ -57,6 +57,42 @@ These features are still pending support or missing in Lablink.
 
 Lablink does not support the setting the [mains/power frequency][pypalmsens.settings.General.power_frequency] on the method. Setting the mains frequency is now handled by the session via [InstrumentClaim.configure][pypalmsens.lablink.InstrumentClaim.configure].
 
+## SignalR events
+
+Status of the events the Lablink SignalR hub can push to clients. See [events](events.md) for details.
+
+| Event | Supported | Notes |
+|---|---|---|
+| `ReceiveMeasurementStarted` | **Yes** | |
+| `ReceiveMeasurementFinished` | **Yes** | |
+| `ReceiveMeasurementAborted` | **Yes** | |
+| `ReceiveMeasurementPaused` | **Yes** | |
+| `ReceiveMeasurementStage` | **Yes** | |
+| `ReceiveOCPDetermined` | **Yes** | |
+| `ReceiveDataSetStarted` | **Yes** | |
+| `ReceiveDataSetFinished` | **Yes** | |
+| `ReceiveData` | **Yes** | |
+| `ReceiveNotification` | **Yes** | |
+| `ReceiveCellState` | No | ui-only |
+| `ReceiveCellMode` | No | ui-only |
+| `ReceiveCurrent` | No | ui-only |
+| `ReceiveBiPotCurrent` | No | ui-only |
+| `ReceivePotential` | No | ui-only |
+| `ReceiveConfiguration` | No | |
+| `ReceiveMeasurementRejectedDueToSize` | No | |
+| `RefreshInstruments` | No | |
+| `ReceiveWorkflowStarted` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveWorkflowFinished` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveWorkflowCommandStarted` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveWorkflowCommandFinished` | No | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
+| `ReceiveIrCompensationDetermined` | No | ui-only |
+| `ReceiveEisTimeDomainData` | No | raw eis records |
+| `ReceiveEisUnprocessedTimeDomainData` | No | raw eis records |
+| `ReceiveInputRead` | No | internal, testing only |
+| `ReceiveOutputWritten` | No | internal, testing only |
+| `ReceiveCommandSent` | No | internal, testing only |
+| `ReceiveResponseReceived` | No | internal, testing only |
+
 ## Lablink API endpoints
 
 Base route: `api/v1`. `Internal` / `Stable` / `Python` track implementation status.

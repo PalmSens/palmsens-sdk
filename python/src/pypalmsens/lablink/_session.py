@@ -58,6 +58,7 @@ class Session:
         token: str,
     ):
         self._base_url = httpx2.URL(base_url)
+        self._token = token
         self._http = HttpClient(self._base_url.join('/api/v1'), token=token)
 
         self._info: LablinkInfo | None = None
@@ -68,6 +69,11 @@ class Session:
     def base_url(self) -> str:
         """Base URL of the session instance."""
         return str(self._base_url)
+
+    @property
+    def token(self) -> str:
+        """Bearer token used to authenticate this session."""
+        return self._token
 
     @property
     def host(self) -> str:

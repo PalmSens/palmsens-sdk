@@ -1,8 +1,8 @@
-"""Submodule for measurement references and data.
+"""Submodule for measurement references and jobs.
 
-[MeasurementRef][] references a stored measurement, [MeasurementJob][]
-represents an ongoing measurement, and [Measurement][] holds the complete
-data of a finished measurement.
+[Measurement][] references a stored or running measurement, [MeasurementJob][]
+tracks a measurement in progress, and [MeasurementJobBatch][] groups the jobs
+started in one call.
 """
 
 from __future__ import annotations
@@ -26,7 +26,10 @@ class Measurement:
     """
     A reference to a measurement.
 
-    Holds the GUID of a stored measurement and an optional session link.
+    Holds the GUID of a stored measurement and an optional session link. Every
+    measurement run through Lablink is stored on the instance, so the GUID stays
+    valid after the measurement finishes. Fetch metadata with [get_info][] and
+    the data with [get_data][].
     """
 
     __slots__: ClassVar[tuple[str, ...]] = ('_guid', '_info', '_session')
@@ -69,6 +72,12 @@ class Measurement:
         -------
         MeasurementInfo
             Measurement metadata including method name, instrument, and method used.
+
+        Raises
+        ------
+        ConnectionError
+            If this reference is detached from a session. Re-attach it with
+            `Measurement(guid, session=session)`.
         """
         if self._session is None:
             raise ConnectionError(
@@ -94,7 +103,8 @@ class Measurement:
         Raises
         ------
         ConnectionError
-            If this reference is detached from a session.
+            If this reference is detached from a session. Re-attach it with
+            `Measurement(guid, session=session)`.
         """
         if self._session is None:
             raise ConnectionError(
@@ -124,7 +134,10 @@ class MeasurementJob:
     """
     A job representing an ongoing measurement.
 
-    Holds the GUID of a measurement in progress and its instrument claim.
+    Holds the GUID of a measurement in progress and its instrument claim. The
+    measurement runs on the instance, independent of this client: it keeps going
+    if your session ends. Await the job to wait for it and get a
+    [Measurement][] reference. The claim stays yours until you release it.
     """
 
     def __init__(self, guid: str, *, claim: InstrumentClaim) -> None:
@@ -194,7 +207,7 @@ class MeasurementJob:
 
         Returns
         -------
-        MeasurementRef
+        Measurement
             A reference to the finished measurement.
 
         Raises

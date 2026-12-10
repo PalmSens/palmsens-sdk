@@ -26,10 +26,15 @@ class Instance:
     [get_info][] to refresh that information. Use [login][] for
     an authenticated session.
 
+    Address an instance by its mDNS name or by IP. A hub in Wi-Fi hotspot
+    mode is reachable only at its fixed address `"http://192.168.77.1"` and is
+    not advertised over mDNS.
+
     Parameters
     ----------
     base_url : str
-        Root URL of the instance, e.g. `"http://192.168.0.123"`.
+        Root URL of the instance, e.g. `"http://lablink.local"` or
+        `"http://192.168.0.123"`.
     """
 
     def __init__(self, base_url: str):
@@ -69,10 +74,14 @@ class Instance:
         """
         Fetch instance metadata from the lablink server.
 
+        Warns when the reported server version falls outside `SUPPORTED`.
+
         Returns
         -------
         LablinkInfo
-            Instance metadata including name, version and serial number.
+            Instance metadata including name, version and serial number. The
+            serial number matches the sticker on the bottom of the device, so
+            it is how you pick the right hub out of several.
         """
         data = await self._http.get('/Home/GetInfo')
         self._info = LablinkInfo.from_wire(data.json())
@@ -91,10 +100,14 @@ class Instance:
         """
         Register a new user account.
 
+        Every account has the same rights: Lablink has no admin role, and a
+        hub accepts an unlimited number of users.
+
         Parameters
         ----------
         name : str
-            The username for authentication.
+            The username for authentication. Shown to other users while you
+            hold instrument claims.
         password : str
             The password for authentication.
         """
@@ -104,6 +117,9 @@ class Instance:
 
     async def login(self, name: str, password: str) -> Session:
         """Start an authenticated session with this lablink instance.
+
+        The server keeps no email address or phone number, so a forgotten
+        password cannot be recovered: delete the user and register it again.
 
         Parameters
         ----------

@@ -163,7 +163,10 @@ class InstrumentReadsMixin:
 
 class Instrument(InstrumentReadsMixin):
     """
-    A reference to an instrument.
+    A reference to an instrument connected via USB to a Lablink instance.
+
+    Instruments are identified by serial number and show up on the instance as
+    soon as they are plugged in. Control requires a claim; see [claim][].
     """
 
     __slots__: ClassVar[tuple[str, ...]] = ('_serial', '_session')
@@ -245,7 +248,11 @@ class InstrumentClaim(InstrumentReadsMixin):
     before the exception leaves your code. If you await directly, you're
     responsible for releasing the claim by calling [release][].
 
-    If you lose track of a claim, release it from the Lablink GUI or
+    While you hold a claim the instrument is shown as claimed to other users,
+    and it stays claimed across disconnects. A claim is a courtesy, not a
+    lock: any user can release any claim from the Lablink dashboard.
+
+    If you lose track of a claim, release it from the Lablink dashboard or
     through [Session.release][pypalmsens.lablink.Session.release].
     """
 
@@ -323,7 +330,11 @@ class InstrumentClaim(InstrumentReadsMixin):
         await self._session._http.post(f'/Instrument/{self._serial}/SetCellState', json=payload)
 
     async def start_measurement(self, method: MethodTypeCompatible) -> MeasurementJob:
-        """Start a measurement.
+        """Start a measurement on this instrument.
+
+        Returns immediately: the instance takes over execution, so the
+        measurement continues even if this client disconnects. Await the
+        returned job to wait for the measurement.
 
         Parameters
         ----------
@@ -608,7 +619,7 @@ class InstrumentClaimBatch(Sequence[InstrumentClaim]):
     before the exception leaves your code. If you await directly, you're
     responsible for releasing the claim by calling [release][].
 
-    If you lose track of a claim, release it from the Lablink GUI or
+    If you lose track of a claim, release it from the Lablink dashboard or
     through [Session.release][pypalmsens.lablink.Session.release].
 
     Parameters

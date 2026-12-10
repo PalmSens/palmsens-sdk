@@ -1,5 +1,3 @@
-"""Offline tests pinning SignalR enum values to the tables documented in events.md."""
-
 from __future__ import annotations
 
 from pypalmsens.lablink import MeasurementStage, NotificationLevel, ReadingStatus, TimingStatus

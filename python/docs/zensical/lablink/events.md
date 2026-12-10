@@ -23,15 +23,15 @@ A plain `/hub` connection receives lablink-wide events, see below.
 Use [Session.get_signalr_url][pypalmsens.lablink.Session.get_signalr_url] to build that URL from your session.
 
 ```pycon
->>> await session.get_signalr_url()
-'http://127.0.0.1:5000/hub?instrumentId=ES4LR20B0008'
+>>> session.get_signalr_url()
+'http://127.0.0.1:5000/hub'
 ```
 
 Instrument-specific events can be registered on `/hub?instrumentId=<serial>`, where `<serial>` is the serial number for your channel or instrument.
-Use [Instrument.get_signalr_url][pypalmsens.lablink.Session.get_signalr_url] for the instrument url:
+Use [Instrument.get_signalr_url][pypalmsens.lablink.Instrument.get_signalr_url] for the instrument url:
 
 ```pycon
->>> await instrument.get_signalr_url()
+>>> instrument.get_signalr_url()
 'http://127.0.0.1:5000/hub?instrumentId=ES4LR20B0008'
 ```
 
@@ -67,7 +67,7 @@ async def main():
     headers = {'Authorization': f'Bearer {session.token}'}
     hub = (
         AIOHubConnectionBuilder()
-        .with_url(await instrument.get_signalr_url(), options={'headers': headers})
+        .with_url(instrument.get_signalr_url(), options={'headers': headers})
         .build()
     )
 

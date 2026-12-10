@@ -105,14 +105,15 @@ class Session:
     def get_signalr_url(self) -> str:
         """Return the lablink-wide SignalR hub URL for this instance.
 
-        Events that concern the whole instance arrive on this URL.
-        Instrument-specific events are registered on the URL from
+        Re-uses the base_url defined for the session.
+
+        SignalR URLs scoped to events from a specific instrument can be generated using
         [Instrument.get_signalr_url][pypalmsens.lablink.Instrument.get_signalr_url].
 
         Returns
         -------
         url : str
-            Hub URL, e.g. `"http://192.168.0.123:5000/hub"`.
+            Signalr url for this session.
         """
         return str(self._base_url.copy_with(path='/hub'))
 

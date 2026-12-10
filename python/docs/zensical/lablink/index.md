@@ -13,6 +13,8 @@ You can use it to list instruments, claim them, start measurements, and retrieve
 
 Everything in this module is async, so its calls are awaited.
 
+The device itself - installation, the dashboard, network settings and user management - is covered by the [Lablink Hub operator's manual](https://www.palmsens.com/knowledgebase-article/lablink-hub-operators-manual/).
+
 ## Connecting to an instance
 
 A Lablink [instance][pypalmsens.lablink.Instance] is a server, identified by an address, that manages one or more instruments.
@@ -207,6 +209,10 @@ if __name__ == '__main__':
 ```
 
 ## Hardware sync
+
+!!! warning "Not supported yet"
+
+    Hardware sync does not work on Lablink devices yet: the hub does not act on the `EnableHardwareSync` flag that PyPalmSens sends, and `HardwareSyncAllowed` is deprecated on the API side. The back-end team plans support for Lablink 1.3. The steps below describe the intended flow.
 
 On multichannel devices that support it, hardware sync can be used to [synchronize measurements between multiple channels](../measuring.md#multichannel-measurements).
 When synchronization is enabled the follower device will wait until the main channel enables synchronisation.

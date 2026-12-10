@@ -49,7 +49,8 @@ These features are still pending support or missing in Lablink.
 |---|---|
 | Methods | - [FastCyclicVoltammetry][pypalmsens.FastCyclicVoltammetry]<br/>- [FastImpedanceSpectroscopy][pypalmsens.FastImpedanceSpectroscopy]<br/>- [FastGalvanostaticImpedanceSpectroscopy][pypalmsens.FastGalvanostaticImpedanceSpectroscopy]<br/>- Impedance stage in [MixedMode][pypalmsens.MixedMode] (other stages ok)<br/>- Corrosion methods |
 | EIS / GEIS parameters | - `MaxEqTime`<br/>- scan types "Time scan" and "Potential scan"<br/>- frequency type "Fixed current" |
-| Settings | - Multiplexer<br/>- Bipot<br/>- Save to internal storage<br/>- Triggers<br/>- Data processing<br/>- Corrosion (Materials metadata)<br/>- Notes support (unconfirmed) |
+| Synchronization | - Hardware synchronization between channels |
+| Settings | - Multiplexer<br/>- Bipot<br/>- Save to internal storage<br/>- Triggers<br/>- Data processing<br/>- Corrosion (Materials metadata)<br/>- Droplet detection<br/>- Notes support (unconfirmed) |
 
 ## Behaviour changes
 

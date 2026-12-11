@@ -409,7 +409,7 @@ For example, to download a measurement off the device:
 
 ```pycon
 >>> import pypalmsens as ps
->>> instrument, _* = ps.discover()
+>>> instrument, *_ = ps.discover()
 
 >>> with ps.DeviceFileSystem(instrument) as fs:
 ...     files = list(fs.listdir())

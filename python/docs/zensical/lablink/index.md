@@ -11,7 +11,7 @@ You can use it to list instruments, claim them, start measurements, and retrieve
 
 !!! note "Lablink API not final"
 
-    Lablink is under active development. Although the examples here are expected to keep working, method names and signatures may change in future versions. Keep an eye on the [changelog](../releases) and [the support](./status) page.
+    Lablink is under active development. Although the examples here are expected to keep working, method names and signatures may change in future versions. Keep an eye on the [changelog](../releases/index.md) and [the support](./status.md) page.
 
 ## Connecting
 
@@ -221,7 +221,7 @@ Attributes: (12/55)
 
 ```
 
-A single run comes back as an [xarray.Dataset][], a measurement with repeated or stacked runs as an [xarray.DataTree][]. For more information, see [Working with Data](./data).
+A single run comes back as an [xarray.Dataset][], a measurement with repeated or stacked runs as an [xarray.DataTree][]. For more information, see [Working with Data](./data.md).
 
 ## Complete example
 
@@ -263,7 +263,7 @@ if __name__ == '__main__':
 
     Hardware sync does not work on Lablink devices yet: the hub does not act on the `EnableHardwareSync` flag that PyPalmSens sends, and `HardwareSyncAllowed` is deprecated on the API side.
 
-On multichannel devices that support it, hardware sync can be used to [synchronize measurements between multiple channels](../measuring#multichannel-measurements).
+On multichannel devices that support it, hardware sync can be used to [synchronize measurements between multiple channels](../measuring.md#multichannel-measurements).
 When synchronization is enabled the follower device will wait until the main channel enables synchronisation.
 After that, the follower and main will synchronize their measurement loop start and iterations.
 

@@ -105,7 +105,7 @@ async def discover(
     --------
     >>> import asyncio
     >>> devices = asyncio.run(discover(timeout=10))
-    >>> device, _* = devices
+    >>> device, *_ = devices
     >>> device["name"]
     'lablink-01'
     >>> device["addresses"]

@@ -19,7 +19,7 @@ async def main():
     session = await local.login('test', 'test')
 
     # Grab first instrument
-    instrument, _* = session.instruments
+    instrument, *_ = session.instruments
 
     async with session.claim(instrument) as claim:
         job = await claim.start_measurement(method=method)

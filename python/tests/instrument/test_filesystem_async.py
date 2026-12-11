@@ -50,7 +50,7 @@ async def test_load_measurement(fs):
     measurement = await fs.load_measurement(f)
 
     assert measurement.method
-    assert measurement.curves
+    assert measurement.dataset.n_points
 
 
 @pytest.mark.asyncio

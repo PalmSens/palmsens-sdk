@@ -217,8 +217,8 @@ TECHNIQUE_SPECS: dict[str, MethodType] = {
     ),
     'fis': ps.FastImpedanceSpectroscopy(
         frequency=40000,
-        run_time=0.1,
-        interval_time=0.05,
+        run_time=1.0,
+        interval_time=0.9,
         potential_range=PotentialRange(min='100mV', max='1V', start='1V'),
     ),
     'gis': ps.GalvanostaticImpedanceSpectroscopy(
@@ -281,8 +281,8 @@ TECHNIQUE_SPECS: dict[str, MethodType] = {
     ),
     'fgis': ps.FastGalvanostaticImpedanceSpectroscopy(
         applied_current_range='1uA',
-        run_time=0.1,
-        interval_time=0.05,
+        run_time=1.0,
+        interval_time=0.9,
         potential_range=PotentialRange(min='100mV', max='1V', start='1V'),
     ),
     'ms': ps.MethodScript(

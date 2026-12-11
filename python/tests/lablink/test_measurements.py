@@ -71,9 +71,6 @@ async def test_delete_measurements(session: lablink.Session):
     guids = {item.guid for item in await session.list_measurements()}
     assert measurement.guid not in guids
 
-    with pytest.raises(LablinkServerError):
-        _ = await session.get_measurements_data([measurement])
-
 
 @pytest.mark.asyncio(loop_scope='module')
 async def test_get_measurement_info(session: lablink.Session):

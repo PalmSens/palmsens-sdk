@@ -19,7 +19,7 @@ async def session(lablink_url: str):
 
 @pytest.mark.asyncio(loop_scope='module')
 async def test_start_single(session: lablink.Session):
-    [instrument] = session.instruments
+    instrument, *_ = session.instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
 
     async with instrument.claim() as claim:
@@ -121,7 +121,7 @@ NO_IMPEDANCE_STAGE = pytest.mark.xfail(
 async def test_measurements(session: lablink.Session, variant: str):
     params = TECHNIQUE_SPECS[variant]
 
-    [instrument] = session.instruments
+    instrument, *_ = session.instruments
     async with instrument.claim() as claim:
         job = await claim.start_measurement(method=params)
         measurement = await job

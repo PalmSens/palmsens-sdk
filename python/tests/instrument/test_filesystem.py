@@ -8,6 +8,7 @@ from unittest import mock
 import pytest
 
 import pypalmsens as ps
+from pypalmsens import DeviceFileSystem
 
 if True:
     from System import DateTime
@@ -40,7 +41,7 @@ def test_exists(fs):
         assert not fs.exists(f.with_name('foo'))
 
 
-def test_load_measurement(fs):
+def test_load_measurement(fs: DeviceFileSystem):
     for f in fs.walk():
         if f.suffix == '.dmeas':
             break
@@ -48,7 +49,7 @@ def test_load_measurement(fs):
     measurement = fs.load_measurement(f)
 
     assert measurement.method
-    assert measurement.curves
+    assert measurement.dataset.n_points
 
 
 def test_remove(fs):

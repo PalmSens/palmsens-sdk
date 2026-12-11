@@ -110,7 +110,7 @@ async def test_set_mode(manager):
     ),
 )
 async def test_measure(manager, case):
-    method = case.params
+    method = case.method
 
     try:
         measurement = await manager.measure(method)

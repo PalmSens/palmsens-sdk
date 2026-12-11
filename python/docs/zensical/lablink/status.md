@@ -1,12 +1,12 @@
 # Support status
 
-!!! warning "Work in progress"
-
-    Lablink support is currently being developed and not in a usable state for production environments. More details coming soon!
-
 The latest version of PyPalmSens supports Lablink version 1.2.
 
 This page documents what is currently supported.
+
+!!! note "Lablink API not final"
+
+    Lablink is under active development. Although the examples here should mostly hold up, method names and signatures may change in future versions. Keep an eye on the [changelog](../releases) and this page.
 
 ## Method mapper status
 

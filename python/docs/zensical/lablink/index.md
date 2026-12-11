@@ -7,19 +7,44 @@ The lablink Python API works with these products:
 - [Lablink Hub](https://www.palmsens.com/product/lablink-hub/)
 - [RackMount 16CH](https://www.palmsens.com/product/rackmount-16ch/) (embedded Lablink Hub)
 
-You can use it to list instruments, claim them, start measurements, and retrieve previously recorded data. The device itself, installation, the dashboard, network settings and user management, is covered by the [Lablink Hub operator's manual](https://www.palmsens.com/knowledgebase-article/lablink-hub-operators-manual/).
+You can use it to list instruments, claim them, start measurements, and retrieve previously recorded data. The device itself (installation, the dashboard, network settings and user management) is covered by the [Lablink Hub operator's manual](https://www.palmsens.com/knowledgebase-article/lablink-hub-operators-manual/).
 
 !!! note "Lablink API not final"
 
-    Lablink is under active development. Although the examples here should mostly hold up, method names and signatures may change in future versions. Keep an eye on the [changelog](../releases) and [the support](./status) page.
+    Lablink is under active development. Although the examples here are expected to keep working, method names and signatures may change in future versions. Keep an eye on the [changelog](../releases) and [the support](./status) page.
 
-## Connecting to an instance
+## Connecting
 
 A Lablink [instance][pypalmsens.lablink.Instance] is a server, identified by an address, that manages one or more instruments.
 
+If you already know the Lablink's address, create an [Instance][pypalmsens.lablink.Instance] directly:
+
+```pycon
+>>> # By IP address (recommended)
+>>> hub = lablink.Instance('https://192.168.0.123/')
+
+>>> # Or, on the LAN, via the hub's mDNS name
+>>> hub = lablink.Instance('http://lablink.local')
+```
+
+When multiple Lablinks share a network, only one of them will respond to `http://lablink.local`, and which one is non-deterministic. We therefore recommend specifying the IP address explicitly.
+
+A newly created instance only knows its address. Call [get_info][pypalmsens.lablink.Instance.get_info] to fetch its metadata. The metadata is cached on [Instance.info][pypalmsens.lablink.Instance.info]:
+
+```pycon
+>>> info = await hub.get_info()
+>>> info
+LablinkInfo(name='RM16CHES4000', ...)
+
+>>> hub.info.name, hub.info.version, hub.info.serial_number
+('RM16CHES4000', '1.2.6', '4482602000000')
+```
+
+The serial number matches the sticker on the bottom of the hub, so you can use it to identify the correct one. `get_info()` warns when the hub reports a server version outside the range this SDK supports, given by `pypalmsens.lablink.SUPPORTED`.
+
 ### Discovering instances
 
-[pypalmsens.lablink.discover][] browses the network for Lablink hubs and returns one dictionary of properties per device:
+If you do not know the address of your Lablink, you can use [pypalmsens.lablink.discover][] to browse the network for Lablink hubs. This returns one dictionary of properties per device:
 
 ```pycon
 >>> devices = await lablink.discover(timeout=10)
@@ -38,33 +63,6 @@ An [Instance][pypalmsens.lablink.Instance] is built from one of those addresses:
 
 Discovery uses mDNS, so a hub has to be on the same subnet as this host.
 A hub in Wi-Fi hotspot mode is not advertised at all: it is reachable only at its fixed address `http://192.168.77.1`, so address it directly.
-
-### Connecting to a lablink instance
-
-If you already know the lablink's address, create an [Instance][pypalmsens.lablink.Instance] directly:
-
-```pycon
-# By IP address (recommended)
->>> hub = lablink.Instance('https://192.168.0.123/')
-
-# Or, on the LAN, via the hub's mDNS name
->>> hub = lablink.Instance('http://lablink.local')
-```
-
-When multiple lablinks share a network, only one of them will respond to `http://lablink.local`, and which one is non-deterministic. We therefore recommend specifying the IP address explicitly.
-
-A newly created instance only knows its address. Call [get_info][pypalmsens.lablink.Instance.get_info] to fetch its metadata. The metadata is cached on [Instance.info][pypalmsens.lablink.Instance.info]:
-
-```pycon
->>> info = await hub.get_info()
->>> info
-LablinkInfo(name='RM16CHES4000', ...)
-
->>> hub.info.name, hub.info.version, hub.info.serial_number
-('RM16CHES4000', '1.2.6', '4482602000000')
-```
-
-The serial number matches the sticker on the bottom of the hub, so you can use it to identify the correct one. `get_info()` warns when the hub reports a server version outside the range this SDK supports, given by `pypalmsens.lablink.SUPPORTED`.
 
 ## Logging in
 
@@ -98,10 +96,10 @@ A session keeps track of the instruments attached to its Lablink hub. The [Sessi
 ```pycon
 >>> instruments = await session.list_instruments()
 >>> instruments
-[Instrument(serial='ES4LR24O0001'),
- Instrument(serial='ES4LR24O0002'),
- Instrument(serial='ES4LR24O0003'),
- Instrument(serial='ES4LR24O0004'),
+[Instrument(serial_number='ES4LR24O0001'),
+ Instrument(serial_number='ES4LR24O0002'),
+ Instrument(serial_number='ES4LR24O0003'),
+ Instrument(serial_number='ES4LR24O0004'),
  ...
 ]
 ```
@@ -118,12 +116,14 @@ An [Instrument][pypalmsens.lablink.Instrument] references an instrument by its s
 
 ### Claiming instruments
 
-Before an instrument can be used for a measurement, you must claim it. A claim marks the instrument as reserved for your session: other users cannot use it, and it stays claimed after you disconnect. It is a reservation rather than a hard lock. Any user can release any claim from the Lablink dashboard. Claiming from the dashboard does the same thing, which is how you reserve a channel for a long experiment.
+Before an instrument can be used for a measurement, you must claim it. A claim marks the instrument as reserved for your session: other users cannot use it, and it stays claimed after you disconnect.
+
+It is a reservation rather than a hard lock. Any user can release any claim from the Lablink dashboard. Claiming from the dashboard does the same thing, which is how you reserve a channel for a long experiment.
 
 Use [Instrument.claim][pypalmsens.lablink.Instrument.claim] and the returned [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] as an async context manager. The claim is released when the `async with` block exits:
 
 ```pycon
->>> async with await instrument.claim() as claim:
+>>> async with instrument.claim() as claim:
 ...     # only this session can use the instrument here
 ...     ...
 
@@ -147,7 +147,7 @@ Start a measurement on a claimed instrument with [InstrumentClaim.start_measurem
 >>> method = ps.CyclicVoltammetry()
 >>> job = await claim.start_measurement(method=method)
 >>> job
-MeasurementJob(guid='8edcad19-9056-4adf-9761-e4990e6a5be6', serial='ES4LR24O3494')
+MeasurementJob(guid='8edcad19-9056-4adf-9761-e4990e6a5be6', serial_number='ES4LR24O3494')
 
 ```
 
@@ -160,7 +160,7 @@ Measurement(guid='8edcad19-9056-4adf-9761-e4990e6a5be6')
 
 ```
 
-You can [pause][pypalmsens.lablink.MeasurementJob.pause], [resume][pypalmsens.lablink.MeasurementJob.resume], and stop the measurement early with [abort][pypalmsens.lablink.MeasurementJob.abort].
+You can [pause][pypalmsens.lablink.MeasurementJob.pause], [resume][pypalmsens.lablink.MeasurementJob.resume], and abort the measurement early with [abort][pypalmsens.lablink.MeasurementJob.abort].
 
 ```pycon
 >>> await job.pause()
@@ -187,7 +187,7 @@ You can also use [get_measurement][pypalmsens.lablink.Session.get_measurement] t
 
 ## Measurement data
 
-A reference only carries the measurement's metadata: GUID, name, creation and modification time, and the user who ran it. Fetch the full data with [get_data][pypalmsens.lablink.Measurement.get_data]:
+A measurement only carries the measurement's metadata: GUID, name, creation and modification time, and the user who ran it. Fetch the full data with [get_data][pypalmsens.lablink.Measurement.get_data]:
 
 ```pycon
 >>> data = await measurement.get_data()
@@ -243,7 +243,7 @@ async def main():
 
     instrument, *_ = await session.list_instruments()
 
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=method)
         measurement = await job
 
@@ -263,19 +263,19 @@ if __name__ == '__main__':
 
     Hardware sync does not work on Lablink devices yet: the hub does not act on the `EnableHardwareSync` flag that PyPalmSens sends, and `HardwareSyncAllowed` is deprecated on the API side.
 
-On multichannel devices that support it, hardware sync can be used to [synchronize measurements between multiple channels](../measuring.md#multichannel-measurements).
+On multichannel devices that support it, hardware sync can be used to [synchronize measurements between multiple channels](../measuring#multichannel-measurements).
 When synchronization is enabled the follower device will wait until the main channel enables synchronisation.
 After that, the follower and main will synchronize their measurement loop start and iterations.
 
 Your pool of instruments must contain:
 
-* channels from a ([virtual](https://www.palmsens.com/nexus-as-a-multi-channel-instrument/)) [multichannel instrument](https://www.palmsens.com/knowledgebase-article/multichannel-potentiostat/)
-* the first / main channel
-* at least one follower channel
+- channels from a multichannel instrument ([virtual](https://www.palmsens.com/nexus-as-a-multi-channel-instrument/) or [physical](https://www.palmsens.com/knowledgebase-article/multichannel-potentiostat/))
+- the first / main channel
+- at least one follower channel
 
 To start a measurement with hardware sync:
 
 1. Enable hardware sync on the method with [`use_hardware_sync = True`][pypalmsens.settings.General.use_hardware_sync].
-2. (optional) Configure the main/follower channels with [InstrumentClaim.configure][pypalmsens.lablink.InstrumentClaim.configure] and `multichannel_role='main'` or `'follower'`, for devices that support it. Multi-instrument devices cannot be configured, channel 1 is always the main channel.
+2. (optional) Configure the main/follower channels with [InstrumentClaim.configure][pypalmsens.lablink.InstrumentClaim.configure] and `multichannel_role='main'` or `'follower'`, for devices that support it. Multi-instrument devices cannot be configured: channel 1 is always the main channel.
 3. Start the measurement on the follower channels. The instruments are prepared and put in a waiting state.
 4. Start the measurement on the main channel. This will trigger the other instruments to start as well.

@@ -30,7 +30,7 @@ class LablinkApiError(ConnectionError):
         status_code: int | None = None,
         resource_key: str | None = None,
         dictionary: str | None = None,
-        serial: str | None = None,
+        serial_number: str | None = None,
         parameters: list[Any] | None = None,
         response: Any = None,
     ) -> None:
@@ -38,7 +38,7 @@ class LablinkApiError(ConnectionError):
         self.status_code = status_code
         self.resource_key = resource_key
         self.dictionary = dictionary
-        self.serial = serial
+        self.serial_number = serial_number
         self.parameters = parameters or []
         self.response = response
 
@@ -105,7 +105,7 @@ def build_error(data: Mapping[str, Any]) -> LablinkApiError:
         status_code=status_code,
         resource_key=key,
         dictionary=dictionary_name or None,
-        serial=serial,
+        serial_number=serial,
         parameters=params,
         response=data,
     )

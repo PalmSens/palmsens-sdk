@@ -144,7 +144,7 @@ class Session:
         data = await self._http.get('/Instruments')
         self._instrument_info = {info['Serial']['Serial']: info for info in data.json()}
         self._instruments = [
-            Instrument(serial=serial, session=self) for serial in self._instrument_info
+            Instrument(serial_number=serial, session=self) for serial in self._instrument_info
         ]
 
     async def get_instrument_info(self) -> dict[str, dict[str, Any]]:

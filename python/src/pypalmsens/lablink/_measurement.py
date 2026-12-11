@@ -148,7 +148,9 @@ class MeasurementJob:
         self._is_finished: bool = False
 
     def __repr__(self) -> str:
-        return f'{type(self).__name__}(guid={self.guid!r}, serial={self.serial_number!r})'
+        return (
+            f'{type(self).__name__}(guid={self.guid!r}, serial_number={self.serial_number!r})'
+        )
 
     @property
     def guid(self) -> str:
@@ -170,7 +172,7 @@ class MeasurementJob:
     @property
     def serial_number(self) -> str:
         """Serial number of the instrument carrying out the measurement."""
-        return self._claim._serial
+        return self._claim.serial_number
 
     @property
     def is_finished(self) -> bool:

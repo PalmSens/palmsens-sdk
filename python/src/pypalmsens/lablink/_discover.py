@@ -91,7 +91,7 @@ async def discover(
 
         * server: fully qualified host name (e.g. "lablink-01.local.")
         * addresses: parsed scoped IP address strings
-        * other TXT record fields as-is, e.g. name, serial, version
+        * other TXT record fields as-is, e.g. name, serial number, version
 
         The list is empty if no devices are discovered within the timeout.
 

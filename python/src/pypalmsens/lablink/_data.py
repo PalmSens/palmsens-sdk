@@ -131,7 +131,7 @@ def build_attrs(wire: MeasurementResult, *, data_origin: str = 'raw') -> dict[st
         'method.created': _to_isodate(wire.Method.CreatedOn),
         'method.modified': _to_isodate(wire.Method.LastModifiedOn),
         'instrument.manufacturer': MANUFACTURER,
-        'instrument.serial': wire.Instrument.Serial.Serial,
+        'instrument.serial_number': wire.Instrument.Serial.Serial,
         'instrument.model': wire.Instrument.Model.name,
         'instrument.firmware_version': _version(wire.Instrument.FirmwareVersion),
         'instrument.firmware_release_date': _to_isodate(

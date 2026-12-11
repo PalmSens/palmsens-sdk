@@ -171,12 +171,12 @@ class Instrument(InstrumentReadsMixin):
 
     __slots__: ClassVar[tuple[str, ...]] = ('_serial', '_session')
 
-    def __init__(self, serial: str, session: Session):
-        self._serial: str = serial
+    def __init__(self, serial_number: str, session: Session):
+        self._serial: str = serial_number
         self._session: Session = session
 
     def __repr__(self) -> str:
-        return f'{type(self).__name__}(serial={self.serial_number!r})'
+        return f'{type(self).__name__}(serial_number={self.serial_number!r})'
 
     def __eq__(self, other: object) -> bool:  # value semantics: serial only
         return isinstance(other, Instrument) and self._serial == other._serial

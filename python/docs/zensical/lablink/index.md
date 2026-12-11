@@ -33,7 +33,7 @@ The dictionaries carry the host name, the addresses, and the advertised TXT fiel
 An [Instance][pypalmsens.lablink.Instance] is built from one of those addresses:
 
 ```pycon
->>> instance = lablink.Instance(f'http://{devices[0]["addresses"][0]}')
+>>> hub = lablink.Instance(f'http://{devices[0]["addresses"][0]}')
 ```
 
 Discovery uses mDNS, so a hub has to be on the same subnet as this host.
@@ -45,7 +45,7 @@ If you already know the lablink's address, create an [Instance][pypalmsens.labli
 
 ```pycon
 # By IP address (recommended)
->>> instance = lablink.Instance('https://192.168.0.123/')
+>>> hub = lablink.Instance('https://192.168.0.123/')
 
 # Or, on the LAN, via the hub's mDNS name
 >>> hub = lablink.Instance('http://lablink.local')
@@ -53,14 +53,14 @@ If you already know the lablink's address, create an [Instance][pypalmsens.labli
 
 When multiple lablinks share a network, only one of them will respond to `http://lablink.local`, and which one is non-deterministic. We therefore recommend specifying the IP address explicitly.
 
-A newly created instance only knows its address. Call [get_info][pypalmsens.lablink.Instance.get_info] to fetch its metadata. The metedata is cached on [Instance.info][pypalmsens.lablink.Instance.info]:
+A newly created instance only knows its address. Call [get_info][pypalmsens.lablink.Instance.get_info] to fetch its metadata. The metadata is cached on [Instance.info][pypalmsens.lablink.Instance.info]:
 
 ```pycon
->>> info = await local.get_info()
+>>> info = await hub.get_info()
 >>> info
-LablinkInfo(name='RM16CHES4000', version='1.2.6', special_version='Standard', os_version='Fedora Linux 44 (IoT Edition)', model='RM16E4', serial_number='4482602000000', is_measuring=False)
+LablinkInfo(name='RM16CHES4000', ...)
 
->>> local.info.name, local.info.version, local.info.serial_number)
+>>> hub.info.name, hub.info.version, hub.info.serial_number
 ('RM16CHES4000', '1.2.6', '4482602000000')
 ```
 
@@ -71,7 +71,7 @@ The serial number matches the sticker on the bottom of the hub, so you can use i
 Log in with a username and password to get an authenticated [Session][pypalmsens.lablink.Session]:
 
 ```pycon
->>> session = await local.login('Alice', 'hunter2')
+>>> session = await hub.login('Alice', 'hunter2')
 
 ```
 
@@ -84,7 +84,7 @@ A session belongs to one user account, and every account has the same rights. La
 If this is enabled on the server, you can register as a new user via the API:
 
 ```pycon
->>> await local.register_new_user('Bob', 'badpassword')
+>>> await hub.register_new_user('Bob', 'badpassword')
 
 ```
 
@@ -93,7 +93,7 @@ The hub stores no email address, so a forgotten password cannot be recovered. Th
 
 ## Instruments
 
-A session keeps track of the instruments attached to its Lablink instance. The [Session.instruments][pypalmsens.lablink.Session.instruments] property holds the result of the most recent [list_instruments][pypalmsens.lablink.Session.list_instruments] call, and may be stale or empty.
+A session keeps track of the instruments attached to its Lablink hub. The [Session.instruments][pypalmsens.lablink.Session.instruments] property holds the result of the most recent [list_instruments][pypalmsens.lablink.Session.list_instruments] call, and may be stale or empty.
 
 ```pycon
 >>> instruments = await session.list_instruments()
@@ -111,7 +111,7 @@ An [Instrument][pypalmsens.lablink.Instrument] references an instrument by its s
 ```pycon
 >>> instrument, *_ = instruments
 >>> instrument.serial_number
-ES4LR24O0001
+'ES4LR24O0001'
 ```
 
 `instrument.info` holds the raw instrument record from the hub: `Model`, `DefaultInstrumentName`, `IsClaimed`, `ClaimOwnerUsername`, etc. It is populated by the most recent `list_instruments()` or `get_instrument_info()` call, so it may be stale.
@@ -221,7 +221,7 @@ Attributes: (12/55)
 
 ```
 
-A single run comes back as an [xarray.Dataset][], a measurement with repeated or stacked runs as an [xarray.DataTree][]. For more information, see [Working with Data](./data)
+A single run comes back as an [xarray.Dataset][], a measurement with repeated or stacked runs as an [xarray.DataTree][]. For more information, see [Working with Data](./data).
 
 ## Complete example
 
@@ -237,11 +237,11 @@ from pypalmsens import lablink
 async def main():
     method = ps.CyclicVoltammetry()
 
-    local = lablink.Instance('https://192.168.0.123/')
-    await local.get_info()
-    session = await local.login('test', 'test')
+    hub = lablink.Instance('https://192.168.0.123/')
+    await hub.get_info()
+    session = await hub.login('test', 'test')
 
-    instrument, _* = await session.list_instruments()
+    instrument, *_ = await session.list_instruments()
 
     async with await instrument.claim() as claim:
         job = await claim.start_measurement(method=method)

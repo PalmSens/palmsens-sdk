@@ -15,7 +15,7 @@ async def session(lablink_url: str) -> lablink.Session:
 @pytest.mark.asyncio(loop_scope='module')
 async def test_run_and_get_data(session: lablink.Session):
     instruments = await session.list_instruments()
-    [instrument] = instruments
+    instrument, *_ = instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
 
     async with instrument.claim() as claim:
@@ -33,7 +33,7 @@ async def test_run_and_get_data(session: lablink.Session):
 @pytest.mark.asyncio(loop_scope='module')
 async def test_run_and_delete(session: lablink.Session):
     instruments = await session.list_instruments()
-    [instrument] = instruments
+    instrument, *_ = instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
 
     async with instrument.claim() as claim:
@@ -52,7 +52,7 @@ async def test_run_and_delete(session: lablink.Session):
 @pytest.mark.asyncio(loop_scope='module')
 async def test_delete_measurements(session: lablink.Session):
     instruments = await session.list_instruments()
-    [instrument] = instruments
+    instrument, *_ = instruments
     method = ps.ChronoAmperometry(run_time=0.1, interval_time=0.01)
 
     async with instrument.claim() as claim:

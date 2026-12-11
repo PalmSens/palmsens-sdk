@@ -22,7 +22,7 @@ async def test_list_instruments(session: lablink.Session):
 
 @pytest.mark.asyncio(loop_scope='module')
 async def test_instrument_reads(session: lablink.Session):
-    [instrument] = await session.list_instruments()
+    instrument, *_ = await session.list_instruments()
 
     assert isinstance(await instrument.get_capabilities(), dict)
     assert isinstance(await instrument.get_configuration(), dict)
@@ -31,7 +31,7 @@ async def test_instrument_reads(session: lablink.Session):
 
 @pytest.mark.asyncio(loop_scope='module')
 async def test_signalr_urls(session: lablink.Session):
-    [instrument] = await session.list_instruments()
+    instrument, *_ = await session.list_instruments()
 
     session_url = session.get_signalr_url()
     instrument_url = instrument.get_signalr_url()

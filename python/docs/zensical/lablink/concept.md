@@ -1,42 +1,80 @@
-# Concept
+# Concepts
 
-The Lablink API is built around a small, consistent vocabulary. Once you know the pattern, every part of the API follows it.
-For the step-by-step walkthrough, see the [lablink introduction](./index.md).
+The Lablink API uses a small vocabulary consistently. Once the pattern is clear, the rest of the reference follows from it.
+For a worked example, see the [lablink introduction](./index.md).
 
 ## References, handles, and data
 
-Every object the API gives you falls into one of three categories:
+API objects fall into three groups.
 
-1. **References**: lightweight pointers to things that live on the Lablink server. A reference carries no measurement data — just an identifier (a GUID, serial, or address) and a link back to the [Session][pypalmsens.lablink.Session] it came from. They are cheap to create, cheap to hold, and cheap to print. But they are live, not snapshots: a reference only works while it is attached to a session, and a detached [Measurement][pypalmsens.lablink.Measurement] raises `ConnectionError` when you call one of its getters. The durable thing to store is the identifier, not the object.
-2. **Handles**: live objects with capabilities and a lifecycle. They do things: a [Session][pypalmsens.lablink.Session] holds an authenticated connection, an [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] holds a claim on an instrument, a [MeasurementJob][pypalmsens.lablink.MeasurementJob] tracks a running measurement.
-3. **Data**: the payload itself. Actual measurement data comes back as an [xarray.Dataset][] or [xarray.DataTree][], fetched from a [Measurement][pypalmsens.lablink.Measurement].
+**References** point at something on the hub. An [Instrument][pypalmsens.lablink.Instrument] or a [Measurement][pypalmsens.lablink.Measurement] carries an identifier, either a serial number or a GUID. References are cheap to construct, but need to be resolved with a live session. [Instance][pypalmsens.lablink.Instance] is the exception. It holds an address and is used as an entry-point to the session.
+
+**Handles** have a lifecycle. A [Session][pypalmsens.lablink.Session] holds an authenticated connection, an [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] holds a reservation, a [MeasurementJob][pypalmsens.lablink.MeasurementJob] tracks a measurement in progress.
+
+**Data** represent an [xarray.Dataset][] or [xarray.DataTree][], fetched from a [Measurement][pypalmsens.lablink.Measurement].
+
+For example:
 
 ```python
-measurements = await session.list_measurements()   # list[Measurement] — cheap rows
-data = await measurements[0].get_data()            # xr.Dataset — the actual data
+# Instance -> address
+instance = Instance('http://lablink.local')
+
+# Session -> handle
+session = await instance.login('test', 'test')
+
+# list[Measurement] -> references
+measurements = await session.list_measurements()
+
+# xarray.Dataset -> the actual data
+data = await measurements[0].get_data()
 ```
 
-Rule of thumb: if it's a [Session][pypalmsens.lablink.Session], an [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] (or one of the batches), or a [MeasurementJob][pypalmsens.lablink.MeasurementJob], it's a live handle with a lifecycle you must release or await. If it's a pointer — [Instance][pypalmsens.lablink.Instance], [Instrument][pypalmsens.lablink.Instrument], or [Measurement][pypalmsens.lablink.Measurement] — you can hold onto it for as long as its session lives; what survives past that is the identifier. The payload itself is a bare xarray object, no Lablink wrapper.
+## Type vocabulary
 
-## The type vocabulary
+**References** point at something on the hub. They carry an identifier and
+resolve it on access.
 
-| Type | Category | What it is | How you get it |
-|---|---|---|---|
-| [Instance][pypalmsens.lablink.Instance] | Reference | A Lablink server: its address plus metadata | `Instance(url)`, or from an address that `await discover()` reports |
-| [Session][pypalmsens.lablink.Session] | Handle | An authenticated connection to an instance. The root object — everything else hangs off it. | `await instance.login(name, password)` |
-| [Instrument][pypalmsens.lablink.Instrument] | Reference | A pointer to an instrument (serial number) | `await session.list_instruments()` |
-| [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] | Handle | A lease on an instrument. While you hold it, other users leave that instrument alone. | `await instrument.claim()` |
-| [InstrumentClaimBatch][pypalmsens.lablink.InstrumentClaimBatch] | Handle | A group of claims, acquired in one call and released together. | `session.claim(instruments)` |
-| [MeasurementJob][pypalmsens.lablink.MeasurementJob] | Handle | A handle to a running measurement. Awaitable: `await job` blocks until it finishes and returns a [Measurement][pypalmsens.lablink.Measurement]. | `await claim.start_measurement(method)`, or `await session.start_measurement(claims, method=...)` |
-| [MeasurementJobBatch][pypalmsens.lablink.MeasurementJobBatch] | Handle | The jobs started by one batch call. Awaitable: `await batch` waits for all of them. | `await claims.start_measurement(method)` |
-| [Measurement][pypalmsens.lablink.Measurement] | Reference | A pointer to a stored measurement (its GUID) | `await job`, `await session.list_measurements()`, `await session.get_measurement(guid)`, `await instrument.get_active_measurement()` |
-| `xr.Dataset` / `xr.DataTree` | Data | The actual measurement data | `await measurement.get_data()` |
+| Type | What it represents | Obtained from |
+| :--- | :--- | :--- |
+| [Instance][pypalmsens.lablink.Instance] | Address plus metadata | `Instance(url)` |
+| [Instrument][pypalmsens.lablink.Instrument] | One instrument by serial number | `session.list_instruments()` |
+| [Measurement][pypalmsens.lablink.Measurement] | One stored measurement by GUID | `job`,<br>`session.list_measurements()`,<br>`session.get_measurement(guid)`,<br>`instrument.get_active_measurement()` |
 
-A single measurement comes back as a `Dataset`; one with repeated or stacked runs comes back as a `DataTree`. The measurement data API is still work in progress.
+**Handles** have a lifecycle. You acquire them, use them, and release them.
 
-Live points are not part of this object model: while a measurement runs, the server pushes events over a SignalR hub, see [event management](./events.md).
+| Type | What it represents | Obtained from |
+| :--- | :--- | :--- |
+| [Session][pypalmsens.lablink.Session] | Authenticated connection,<br>owns the other objects | `instance.login(user, password)` |
+| [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] | Claim on one instrument | `instrument.claim()` |
+| [InstrumentClaimBatch][pypalmsens.lablink.InstrumentClaimBatch] | Claims on several instruments at once | `session.claim(instruments)` |
+| [MeasurementJob][pypalmsens.lablink.MeasurementJob] | Measurement in progress | `claim.start_measurement(method)` |
+| [MeasurementJobBatch][pypalmsens.lablink.MeasurementJobBatch] | Jobs started by one batch call | `claims.start_measurement(method)` |
 
-### Lifecycle of a measurement
+**Data** represents the measurement data itself.
+
+| Type | What it represents | Obtained from |
+| :--- | :--- | :--- |
+| `xr.Dataset` | Data from a single run | `measurement.get_data()`,<br> `session.get_measurement_data(guid)` |
+| `xr.DataTree` | Data from stacked or repeated runs | `measurement.get_data()`,<br> `session.get_measurement_data(guid)` |
+
+Every call in the *Obtained from* column is awaited, with the exception of
+`Instance(...)`. The `await` is omitted here so the tables stay readable. For
+example:
+
+```python
+session = await instance.login(user, password)
+instruments = await session.list_instruments()
+```
+
+References (serial numbers, GUIDs) are persistant as an identifier, not the object.
+If you reconnect to the Lablink you can find your instrument or measurement using the serial number or GUID. So store a GUID or a serial number rather than the reference that carried it.
+
+Live data during a measurement is outside this object model. The hub pushes
+events over a SignalR hub. See [event management](./events.md).
+
+## Lifecycle of a measurement
+
+You can obtain a `Measurement` in four diferrent ways, shown below. A job, and `get_active_measurement`, refer to a measurement that is still running. The stored list and a GUID lookup refer to what the hub has already recorded. All four lead to the same The GUID. An active measurement keeps its GUID after the measurement has finished.
 
 ```mermaid
 flowchart TD
@@ -55,43 +93,43 @@ flowchart TD
     MR -- get_data --> P["xr.Dataset / DataTree"]
 ```
 
-The three edges into `Measurement` are the three ways to get a pointer: from a job you started, from the stored list, or by GUID after a reconnect. Only the first one implies a live measurement; the others read what the hub already holds.
-
-The crucial design decision: starting a measurement returns immediately. `claim.start_measurement()` kicks the measurement off on the server and gives you a [MeasurementJob][pypalmsens.lablink.MeasurementJob] handle right away — it does not wait for the measurement to finish. This is what lets one workstation orchestrate many instruments at once. You decide when (or whether) to wait:
+Starting a measurement does not block. `claim.start_measurement()` begins the measurement on the server and returns a [MeasurementJob][pypalmsens.lablink.MeasurementJob] immediately. This allows PyPalmSens to run many instruments concurrently. When to wait is a decision for the caller:
 
 ```python
 job = await claim.start_measurement(method)   # returns immediately
-# ... do other things, start more measurements ...
-measurement = await job                       # blocks only now, until it finishes
-data = await measurement.get_data()           # the payload
+# ... start further measurements, perform other work ...
+measurement = await job                       # blocks until finished
+data = await measurement.get_data()
 ```
 
-Even if you never await the job, the measurement still runs and the server keeps its own record. The GUID that the job carries is durable — store it, and you can turn it back into a live reference with `await session.get_measurement(guid)`, whether now or after a restart. `await job` is a convenience that lands on the same [Measurement][pypalmsens.lablink.Measurement].
+The measurement runs whether or not the job is awaited. The hub completes it and stores the result independently of the client. `job.guid` is persistant, so `await session.get_measurement(guid)` recovers a live reference at any later point, including after a restart. You can await the job, but you do not have to: you can use the GUID to retrieve the same [Measurement][pypalmsens.lablink.Measurement].
 
-## Disconnecting while a measurement runs
+## Disconnecting during a measurement
 
-Once a measurement has started, the hub executes it on its own. Closing your client, killing the process, or losing the network does not stop it, and everything it records is stored on the hub when it finishes — with no setting to turn that off.
+Once a measurement has started, the hub executes it independently. Closing the client, terminating the process, or losing the network connection does not stop it. The measurement result is stored on the hub when it finishes.
 
-PyPalmSens does not offer a handle that re-attaches to a measurement in progress: there is no `await job` equivalent for a measurement that the current session did not start. After reconnecting you can:
+There is also no handle that reattaches to a measurement the current session did not start. `await job` is not available across a reconnect. After reconnecting, there are three options to get to the active measurement:
 
-- look up what a channel is running with [Instrument.get_active_measurement][pypalmsens.lablink.Instrument.get_active_measurement], which returns a [Measurement][pypalmsens.lablink.Measurement] reference for the measurement the channel is running — take the GUID from its `guid` — and raises [NoActiveMeasurementError][pypalmsens.lablink.NoActiveMeasurementError] when the channel is idle;
-- follow live points and the finish event over the instrument's SignalR hub, see [event management](./events.md);
-- fetch the stored result afterwards by GUID, with `await session.get_measurement(guid)` followed by `get_data()`.
+- [`Instrument.get_active_measurement`][pypalmsens.lablink.Instrument.get_active_measurement] returns a [Measurement][pypalmsens.lablink.Measurement] reference for the measurement the channel is running, from which the `guid` can be read. It raises [NoActiveMeasurementError][pypalmsens.lablink.NoActiveMeasurementError] when the channel is idle.
+- Live points and the completion event can be followed over the instrument's SignalR hub. See [event management](./events.md).
+- The stored result can be fetched by GUID with `await session.get_measurement(guid)` followed by `get_data()`.
 
-Note that it is the claim, not the measurement, that ties an instrument to a client: a claim survives your disconnect, so after a crash the instrument stays claimed until it is released — and any user can release any claim from the Lablink dashboard. For a fire-and-forget run, claim with `auto_release=True` so the server releases the claim when the measurement ends, whether or not you are still connected.
+The claim, rather than the measurement, reserves an instrument for a client. Claims stay active after a disconnect. Instruments remain claimed until released. Any user can release any claim from the Lablink dashboard.
 
-## Claims: borrowing instruments
+## Claims
 
-An [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] marks an instrument as reserved for your session: other users leave it alone, and it stays reserved after you disconnect. It works like an open/close handle: you can hold it with an `async with` block, or release it by hand.
+An [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] marks an instrument as reserved for the session. A claim is a courtesy rather than a lock. Claiming from the dashboard reserves the instrument for that account, but nothing enforces the reservation.
+
+A claim can be held as a context manager or released explicitly.
 
 ```python
-async with await instrument.claim() as claim:
+async with instrument.claim() as claim:
     job = await claim.start_measurement(method)
     measurement = await job
-# claim released here, no matter what happened above
+# released here, regardless of how the block exits
 ```
 
-Prefer `async with`, which releases automatically even if an error occurs. For a claim that must outlive a block — a long experiment, the lifetime of an application — claim without the context manager and call `claim.release()` yourself:
+The context manager is preferable, since it releases on failure as well. For a claim that must outlive a block, such as a long experiment, claim without it and release by hand:
 
 ```python
 claim = await instrument.claim()
@@ -99,20 +137,19 @@ claim = await instrument.claim()
 await claim.release()
 ```
 
-Two things to keep in mind:
+For fire-and-forget work, `await instrument.claim(auto_release=True)` releases the claim server-side when the measurement ends. If you pass `auto_release=True`, don't also release the claim yourself.
 
-- `instrument.claim(auto_release=True)` hands the release back to the server, which releases the claim once the measurement ends.
-- a claim is a courtesy, not a lock. Any user can release any claim from the Lablink dashboard, and claiming there reserves the instrument for that user's account. Claims make it clear who is using what; they do not enforce access.
+## Batches
 
-## Batches: many instruments at once
-
-Operations come in singular/plural pairs. The singular lives on the object (`instrument.claim`, `claim.start_measurement`); the plural lives on the session and works on every item at once.
+Operations come in singular and plural pairs. The singular form lives on the object (`instrument.claim`, `claim.start_measurement`). The plural form lives on the session and applies to every item at once.
 
 ```python
-async with session.claim(instruments) as claims:   # one call claims all
-    batch = await claims.start_measurement(method) # one job per instrument
-    results = await batch                          # waits for all of them
+async with session.claim(instruments) as claims:    # one call claims all
+    batch = await claims.start_measurement(method)  # one job per instrument
+    results = await batch                           # waits for all of them
 ```
+
+This changes the measurement lifecycle:
 
 ```mermaid
 flowchart TD
@@ -121,27 +158,25 @@ flowchart TD
     JB -- await --> R["Measurement per instrument"]
 ```
 
-A batch is a `Sequence` of the individual objects, so the plural call is only a convenience: you can always step down to the single claims or jobs and handle them one by one.
+A batch is a `Sequence` of the individual objects, so the plural call is a convenience rather than a requirement. The individual claims or jobs can be handled one at a time.
 
-Plural calls are also all-or-nothing up front: every batch command asks the hub to refuse the whole batch if one instrument fails, and the call raises instead of handing you partial results. Failures become per-instrument only once you start waiting.
+Each batch call is all-or-nothing: all instruments must succeed. If one instrument fails, the hub refuses the whole batch and the call raises instead of returning partial results. Failures become per-instrument only once awaited:
 
-Notes on batches:
+- `await batch` waits on each job independently and returns one entry per instrument: a [Measurement][pypalmsens.lablink.Measurement] on success, or the exception that job raised. One failed job does not abort the others. Polling is tuned with `await batch.wait(initial=..., cap=..., timeout=...)`.
+- [InstrumentClaimBatch.release][pypalmsens.lablink.InstrumentClaimBatch.release] releases every claim, as does leaving the context manager block.
+- [Session.start_measurement][pypalmsens.lablink.Session.start_measurement] returns a plain `list[MeasurementJob]` instead of a batch object, with the same all-or-nothing start. Gather the jobs to preserve per-instrument failures:
 
-- [Session.claim][pypalmsens.lablink.Session.claim] claims all instruments in a single server call and returns an [InstrumentClaimBatch][pypalmsens.lablink.InstrumentClaimBatch]. Leaving the block releases every claim, as does `await batch.release()`.
-- `claims` is itself a list of the individual [InstrumentClaim][pypalmsens.lablink.InstrumentClaim]s, so you can start a different measurement on each of them instead.
-- [InstrumentClaimBatch.start_measurement][pypalmsens.lablink.InstrumentClaimBatch.start_measurement] returns a [MeasurementJobBatch][pypalmsens.lablink.MeasurementJobBatch]. A failed start raises, and you get no jobs at all. Once the jobs exist, `await batch` waits on each of them independently: one entry per instrument — a [Measurement][pypalmsens.lablink.Measurement] on success, the exception that job raised on failure — so one bad job does not abort the rest. Iterate the batch for the individual [MeasurementJob][pypalmsens.lablink.MeasurementJob]s, and pass polling options with `batch.wait(initial=..., cap=..., timeout=...)`.
-- [Session.start_measurement][pypalmsens.lablink.Session.start_measurement] takes a list of claims and returns a plain `list[MeasurementJob]`: the same all-or-nothing start, just without the batch object. Gather the jobs yourself to keep waiting failures per instrument:
+    ```python
+    import asyncio
 
-  ```python
-  results = await asyncio.gather(*jobs, return_exceptions=True)
-  ok      = [r for r in results if not isinstance(r, BaseException)]
-  failed  = [r for r in results if isinstance(r, BaseException)]
-  ```
+    results = await asyncio.gather(*jobs, return_exceptions=True)
+    ok     = [r for r in results if not isinstance(r, BaseException)]
+    failed = [r for r in results if isinstance(r, BaseException)]
+    ```
 
 ## Conventions
 
-- Async methods do I/O. Anything that talks to the server or an instrument is `await`-able. Anything cheap and local (metadata on a reference, properties on a [MeasurementJob][pypalmsens.lablink.MeasurementJob]) is a plain attribute.
-- `list_*` methods return references. `session.list_measurements()` gives you pointers to rows. Call `.get_data()` on one to get the payload.
-- Cached properties — `instance.info`, `session.info`, `session.instruments`, `session.instrument_info`, `instrument.info` — hold the result of the most recent call and may be stale. Call the getter to refresh.
-- Data comes back as xarray. A finished measurement is an `xr.Dataset` (single run) or `xr.DataTree` (stacked runs) from `get_data()`.
-- Everything prints usefully. `print(x)` shows the serial number, GUID, or address.
+- Methods that perform I/O over the network are `await`-able. Local data (metadata on a reference, properties on a [MeasurementJob][pypalmsens.lablink.MeasurementJob]) are plain attributes.
+- `list_*` methods return references.
+- Cached properties (`instance.info`, `session.info`, `session.instruments`, `instrument.info`) hold the result of the most recent call and may be stale or empty. Refresh them with the matching getter: `get_info()`, `get_instruments()`, `get_instrument_info()`, `get_active_measurement()`.
+- All objects have `repr`: `print(x)` shows the serial number, GUID, or address.

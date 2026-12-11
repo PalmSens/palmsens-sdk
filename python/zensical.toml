@@ -76,6 +76,7 @@ nav = [
       "lablink/concept.md",
       "lablink/events.md",
       "lablink/rm16.md",
+      "lablink/data.md",
       "lablink/status.md",
       "lablink/examples.md",
     ]},

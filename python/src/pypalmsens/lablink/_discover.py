@@ -74,7 +74,7 @@ async def discover(
 
     Uses zeroconf to browse for the `_lablink._tcp.local.` service type.
     Each discovered device is resolved into a dictionary of properties
-    (hostname, addresses, TXT record fields) and appended to the results list.
+    (hostname, addresses, TXT record fields).
 
     Parameters
     ----------
@@ -91,18 +91,24 @@ async def discover(
 
         * server: fully qualified host name (e.g. "lablink-01.local.")
         * addresses: parsed scoped IP address strings
-        * other TXT record fields as-is, e.g. name, serial, version
+        * other TXT record fields as-is, e.g. name, serial number, version
 
         The list is empty if no devices are discovered within the timeout.
+
+    Notes
+    -----
+    mDNS stays link-local, so the device has to be on the same subnet as this
+    host. A hub in Wi-Fi hotspot mode is not advertised: it cannot be
+    discovered, and must be addressed directly at `192.168.77.1`.
 
     Examples
     --------
     >>> import asyncio
     >>> devices = asyncio.run(discover(timeout=10))
-    >>> device, _* = devices
-    >>> devices["name"]
+    >>> device, *_ = devices
+    >>> device["name"]
     'lablink-01'
-    >>> devices["addresses"]
+    >>> device["addresses"]
     ['192.168.1.42', ...]
     """
     discovered: list[dict[str, Any]] = []

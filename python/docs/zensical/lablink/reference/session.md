@@ -18,7 +18,8 @@ instrument, *_ = instruments
 
 async with await instrument.claim() as claim:
     job = await claim.start_measurement(method=method)
-    measurement = await job   # claim released here
+    measurement = await job
+    # claim released here
 
 data = await measurement.get_data()
 ```
@@ -31,10 +32,10 @@ instruments = await session.list_instruments()
 
 async with session.claim(instruments) as claims:
     jobs = await claims.start_measurement(method=method)
-    refs = await jobs  
+    measurements = await jobs  
     # claims released here
 
-data = [await ref.get_data() for ref in refs]
+data = await session.get_measurements_data(measurements)
 ```
 
 !!! TIP

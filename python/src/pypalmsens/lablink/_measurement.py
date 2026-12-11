@@ -1,8 +1,8 @@
-"""Submodule for measurement references and data.
+"""Submodule for measurement references and jobs.
 
-[MeasurementRef][] references a stored measurement, [MeasurementJob][]
-represents an ongoing measurement, and [Measurement][] holds the complete
-data of a finished measurement.
+[Measurement][] references a stored or running measurement, [MeasurementJob][]
+tracks a measurement in progress, and [MeasurementJobBatch][] groups the jobs
+started in one call.
 """
 
 from __future__ import annotations
@@ -26,7 +26,11 @@ class Measurement:
     """
     A reference to a measurement.
 
-    Holds the GUID of a stored measurement and an optional session link.
+    Holds the GUID of a stored measurement and an optional session link. Every
+    measurement run through Lablink is stored on the instance, so the GUID stays
+    valid after the measurement finishes. Fetch metadata with [get_info][] and
+    the data with [get_data][]. Turn a stored GUID back into a live reference
+    with [Session.get_measurement][pypalmsens.lablink.Session.get_measurement].
     """
 
     __slots__: ClassVar[tuple[str, ...]] = ('_guid', '_info', '_session')
@@ -69,11 +73,17 @@ class Measurement:
         -------
         MeasurementInfo
             Measurement metadata including method name, instrument, and method used.
+
+        Raises
+        ------
+        ConnectionError
+            If this reference is detached from a session. Re-attach it with
+            `await session.get_measurement(guid)`.
         """
         if self._session is None:
             raise ConnectionError(
-                f'This {type(self).__name__} is detached. Reattach it via '
-                'ref = session.get_measurement(ref) before fetching data.'
+                f'This {type(self).__name__} is detached. Reattach it with '
+                'await session.get_measurement(guid) before fetching metadata.'
             )
 
         info = await self._session.get_measurement_info(self.guid)
@@ -94,12 +104,13 @@ class Measurement:
         Raises
         ------
         ConnectionError
-            If this reference is detached from a session.
+            If this reference is detached from a session. Re-attach it with
+            `await session.get_measurement(guid)`.
         """
         if self._session is None:
             raise ConnectionError(
-                f'This {type(self).__name__} is detached. Reattach it via '
-                'ref = session.get_measurement(ref) before fetching data.'
+                f'This {type(self).__name__} is detached. Reattach it with '
+                'await session.get_measurement(guid) before fetching data.'
             )
         return await self._session.get_measurement_data(self)
 
@@ -110,12 +121,13 @@ class Measurement:
         Raises
         ------
         ConnectionError
-            If this reference is detached from a session.
+            If this reference is detached from a session. Re-attach it with
+            `await session.get_measurement(guid)`.
         """
         if self._session is None:
             raise ConnectionError(
-                f'This {type(self).__name__} is detached. Reattach it via '
-                '`ref = session.get_measurement(ref)` before fetching data.'
+                f'This {type(self).__name__} is detached. Reattach it with '
+                'await session.get_measurement(guid) before deleting.'
             )
         return await self._session._http.delete(f'/Measurements/{self.guid}/Delete')
 
@@ -124,7 +136,10 @@ class MeasurementJob:
     """
     A job representing an ongoing measurement.
 
-    Holds the GUID of a measurement in progress and its instrument claim.
+    Holds the GUID of a measurement in progress and its instrument claim. The
+    measurement runs on the instance, independent of this client: it keeps going
+    if your session ends. Await the job to wait for it and get a
+    [Measurement][] reference. The claim stays yours until you release it.
     """
 
     def __init__(self, guid: str, *, claim: InstrumentClaim) -> None:
@@ -133,7 +148,9 @@ class MeasurementJob:
         self._is_finished: bool = False
 
     def __repr__(self) -> str:
-        return f'{type(self).__name__}(guid={self.guid!r}, serial={self.serial_number!r})'
+        return (
+            f'{type(self).__name__}(guid={self.guid!r}, serial_number={self.serial_number!r})'
+        )
 
     @property
     def guid(self) -> str:
@@ -155,7 +172,7 @@ class MeasurementJob:
     @property
     def serial_number(self) -> str:
         """Serial number of the instrument carrying out the measurement."""
-        return self._claim._serial
+        return self._claim.serial_number
 
     @property
     def is_finished(self) -> bool:
@@ -194,7 +211,7 @@ class MeasurementJob:
 
         Returns
         -------
-        MeasurementRef
+        Measurement
             A reference to the finished measurement.
 
         Raises
@@ -248,6 +265,10 @@ class MeasurementJobBatch(Sequence[MeasurementJob]):
 
         batch = await claims.start_measurement(method=method)
         measurements = await batch
+
+    Waiting is per job: the result list holds a [Measurement][] for each job
+    that finished, or the exception that job raised. The start itself is
+    all-or-nothing, so a failed start raises and never yields a batch.
     """
 
     __slots__: ClassVar[tuple[str, ...]] = ('_claims', '_jobs')
@@ -291,10 +312,17 @@ class MeasurementJobBatch(Sequence[MeasurementJob]):
         return all(job.is_finished for job in self._jobs)
 
     def wait(self, **options: Any) -> asyncio.Task[list[BaseException | Measurement]]:
-        """Wait for the measurement to finish.
+        """Wait for all measurements in this batch to finish.
 
         Options are passed to [MeasurementJob.result][].
-        ."""
+
+        Returns
+        -------
+        asyncio.Task[list[BaseException | Measurement]]
+            Await it for one entry per job: a [Measurement][] reference, or the
+            exception that job raised. Jobs are waited on independently, so one
+            failing job does not cancel the others.
+        """
         return asyncio.ensure_future(self._collect(options))
 
     async def _collect(self, options: dict[str, Any]) -> list[BaseException | Measurement]:

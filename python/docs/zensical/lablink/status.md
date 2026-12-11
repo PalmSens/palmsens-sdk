@@ -1,12 +1,12 @@
 # Support status
 
-!!! warning "Work in progress"
-
-    Lablink support is currently being developed and not in a usable state for production environments. More details coming soon!
-
 The latest version of PyPalmSens supports Lablink version 1.2.
 
 This page documents what is currently supported.
+
+!!! note "Lablink API not final"
+
+    Lablink is under active development. Although the examples here should mostly hold up, method names and signatures may change in future versions. Keep an eye on the [changelog](../releases) and this page.
 
 ## Method mapper status
 
@@ -49,7 +49,8 @@ These features are still pending support or missing in Lablink.
 |---|---|
 | Methods | - [FastCyclicVoltammetry][pypalmsens.FastCyclicVoltammetry]<br/>- [FastImpedanceSpectroscopy][pypalmsens.FastImpedanceSpectroscopy]<br/>- [FastGalvanostaticImpedanceSpectroscopy][pypalmsens.FastGalvanostaticImpedanceSpectroscopy]<br/>- Impedance stage in [MixedMode][pypalmsens.MixedMode] (other stages ok)<br/>- Corrosion methods |
 | EIS / GEIS parameters | - `MaxEqTime`<br/>- scan types "Time scan" and "Potential scan"<br/>- frequency type "Fixed current" |
-| Settings | - Multiplexer<br/>- Bipot<br/>- Save to internal storage<br/>- Triggers<br/>- Data processing<br/>- Corrosion (Materials metadata)<br/>- Notes support (unconfirmed) |
+| Synchronization | - Hardware synchronization between channels |
+| Settings | - Multiplexer<br/>- Bipot<br/>- Save to internal storage<br/>- Triggers<br/>- Data processing<br/>- Corrosion (Materials metadata)<br/>- Droplet detection<br/>- Notes support (unconfirmed) |
 
 ## Behaviour changes
 

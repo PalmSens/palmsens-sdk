@@ -15,6 +15,7 @@ The reference for the [pypalmsens.lablink][] module: connecting to Lablink insta
 - [`InstrumentClaimBatch`][pypalmsens.lablink.InstrumentClaimBatch] – Group of instrument claims
 - [`Measurement`][pypalmsens.lablink.Measurement] – Reference to a stored measurement
 - [`MeasurementJob`][pypalmsens.lablink.MeasurementJob] – Handle to an active measurement
+- [`MeasurementJobBatch`][pypalmsens.lablink.MeasurementJobBatch] – Handle to a batch of active measurements
 
 ## Exceptions
 

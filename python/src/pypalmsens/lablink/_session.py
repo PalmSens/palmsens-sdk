@@ -44,6 +44,10 @@ class Session:
     [Session.claim][] to claim them, and
     [Session.start_measurement][] to run measurements.
 
+    A session belongs to one user account. Lablink has no role-based
+    permissions: every registered user can claim instruments, run
+    measurements, browse stored data and delete other users' accounts.
+
     Parameters
     ----------
     base_url : str
@@ -140,7 +144,7 @@ class Session:
         data = await self._http.get('/Instruments')
         self._instrument_info = {info['Serial']['Serial']: info for info in data.json()}
         self._instruments = [
-            Instrument(serial=serial, session=self) for serial in self._instrument_info
+            Instrument(serial_number=serial, session=self) for serial in self._instrument_info
         ]
 
     async def get_instrument_info(self) -> dict[str, dict[str, Any]]:
@@ -173,9 +177,9 @@ class Session:
     def claim(
         self, instruments: Sequence[Instrument], *, auto_release: bool = False
     ) -> InstrumentClaimBatch:
-        """Claim multiple instruments.
+        """Claim multiple instruments in a single server call.
 
-        The claim is held until you release it, or until the enclosing
+        The claims are held until you release them, or until the enclosing
         `async with` block exits.
 
         Parameters
@@ -187,7 +191,7 @@ class Session:
 
         Returns
         -------
-        claims : ClaimBatch
+        claims : InstrumentClaimBatch
             A batch containing the instrument claims.
 
         Examples
@@ -235,11 +239,14 @@ class Session:
         await self._http.post('/Instruments/UnClaim', json=payload.model_dump())
 
     async def list_measurements(self) -> list[Measurement]:
-        """List all measurements.
+        """List stored measurements.
+
+        Every measurement run through Lablink is stored on the instance,
+        so this also covers measurements started by other users.
 
         Returns
         -------
-        list of MeasurementRef
+        list of Measurement
             A list of measurement references.
         """
         data = await self._http.get('/Measurements')
@@ -266,18 +273,46 @@ class Session:
         Returns
         -------
         MeasurementInfo
-            The measurement meatadata.
+            The measurement metadata.
         """
         raw_info = await self._get_measurement_info(ref)
         return MeasurementInfo.from_dto(raw_info)
+
+    async def get_measurement(self, ref: Measurement | str) -> Measurement:
+        """(Re-)Attach a measurement object to this session.
+
+        Measurement references are bound to the session they came from.
+        Re-attach a measurement after a restart, from another
+        client, or from a GUID you kept from an earlier run. The metadata is
+        fetched and cached on the returned reference.
+
+        Parameters
+        ----------
+        ref : Measurement | str
+            The measurement object or GUID.
+
+        Returns
+        -------
+        Measurement
+            A measurement reference attached to this session.
+
+        Raises
+        ------
+        LablinkApiError
+            No measurement with that GUID.
+        """
+        info = await self.get_measurement_info(ref)
+        measurement = Measurement(info.guid, session=self)
+        measurement._info = info
+        return measurement
 
     async def get_measurement_data(self, ref: Measurement | str) -> xr.Dataset | xr.DataTree:
         """Fetch a specific measurement by its reference ID.
 
         Parameters
         ----------
-        ref : MeasurementRef | str
-            The measurement to fetch. Can be a MeasurementRef or its string ID.
+        ref : Measurement | str
+            The measurement to fetch. Can be a Measurement or its string ID.
 
         Returns
         -------
@@ -299,17 +334,19 @@ class Session:
     async def get_measurements_data(
         self, refs: list[Measurement | str]
     ) -> list[xr.Dataset | xr.DataTree]:
-        """Fetch multiple measurement by their reference ID.
+        """Fetch multiple measurements by their reference ID.
 
         Parameters
         ----------
-        refs : list[MeasurementRef | str]
-            The measurements to fetch. Can be a list of Measurements or their string ID.
+        refs : list[Measurement | str]
+            The measurements to fetch. Each item can be a Measurement or its
+            string ID.
 
         Returns
         -------
         list[xr.Dataset | xr.DataTree]
-            A list of the parsed measurement data as an xarray objects.
+            The parsed measurement data as xarray objects, in the order of
+            `refs`.
         """
         async with asyncio.TaskGroup() as tg:
             tasks = [tg.create_task(self.get_measurement_data(ref)) for ref in refs]
@@ -320,10 +357,14 @@ class Session:
     ) -> list[MeasurementJob]:
         """Start a measurement on each of the claimed instruments.
 
+        The method is uploaded and the instance takes over execution: the
+        measurement keeps running when this client disconnects, and its data is
+        stored on the instance when it finishes. Returns immediately.
+
         Parameters
         ----------
         instruments : Sequence[InstrumentClaim]
-            Instruments (claimed) to start measuremeents on.
+            Instruments (claimed) to start measurements on.
         method : MethodTypeCompatible
             The measurement method to apply.
 
@@ -385,6 +426,10 @@ class Session:
 
     async def resume_measurement(self, jobs: Sequence[MeasurementJob]) -> None:
         """Resume a measurement that was previously paused.
+
+        This is the counterpart of [pause_measurement][]. It is not needed after
+        a client disconnect: the instance keeps the measurement running and
+        resynchronises with a client that reconnects to the same channel.
 
         Parameters
         ----------

@@ -163,10 +163,14 @@ class InstrumentReadsMixin:
 
 class Instrument(InstrumentReadsMixin):
     """
-    A reference to an instrument connected via USB to a Lablink instance.
+    A reference to an instrument or channel.
 
-    Instruments are identified by serial number and show up on the instance as
-    soon as they are plugged in. Control requires a claim; see [claim][].
+    Instruments can be connected via USB to a Lablink Hub, or internally
+    in a multi-channel device (Rackmount).
+
+    Instruments or channels are identified by serial number
+    and show up on the instance as soon as they are plugged in.
+    Control requires a [claim][].
     """
 
     __slots__: ClassVar[tuple[str, ...]] = ('_serial', '_session')

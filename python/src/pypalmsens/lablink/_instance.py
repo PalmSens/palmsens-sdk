@@ -118,7 +118,7 @@ class Instance:
     async def login(self, name: str, password: str) -> Session:
         """Start an authenticated session with this lablink instance.
 
-        The server keeps no email address or phone number, so a forgotten
+        The server keeps no email address, so a forgotten
         password cannot be recovered: delete the user and register it again.
 
         Parameters

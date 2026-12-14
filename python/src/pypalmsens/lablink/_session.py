@@ -18,7 +18,6 @@ import xarray as xr
 
 from ..types import MethodTypeCompatible
 from ._client import HttpClient
-from ._data import build_attrs
 from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
 from ._measurement import Measurement, MeasurementJob
 from ._reader import RawDatasetReader, combine_datasets
@@ -253,7 +252,7 @@ class Session:
         refs = [MeasurementListResult.model_validate(item) for item in data.json()]
         return [Measurement(str(ref.Id), session=self) for ref in refs]
 
-    async def _get_measurement_info(self, ref: Measurement | str) -> MeasurementResult:
+    async def _get_measurement_raw_info(self, ref: Measurement | str) -> MeasurementResult:
         if isinstance(ref, Measurement):
             guid = ref.guid
         else:
@@ -275,7 +274,7 @@ class Session:
         MeasurementInfo
             The measurement metadata.
         """
-        raw_info = await self._get_measurement_info(ref)
+        raw_info = await self._get_measurement_raw_info(ref)
         return MeasurementInfo.from_dto(raw_info)
 
     async def get_measurement(self, ref: Measurement | str) -> Measurement:
@@ -319,8 +318,9 @@ class Session:
         xr.Dataset | xr.DataTree
             The parsed measurement data as an xarray object.
         """
-        raw_info = await self._get_measurement_info(ref)
-        root_attrs = build_attrs(raw_info)
+        raw_info = await self._get_measurement_raw_info(ref)
+        meas_info = MeasurementInfo.from_dto(raw_info)
+        root_attrs = meas_info.to_attrs()
         technique_id = root_attrs['measurement.type']
 
         reader = RawDatasetReader(self._http)

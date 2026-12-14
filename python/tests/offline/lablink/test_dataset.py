@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pypalmsens.lablink._data import _build_params
+from pypalmsens.lablink.models._mapping import _build_params
 
 FLAT = {
     'Potential': '[0]',

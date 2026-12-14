@@ -1,10 +1,23 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic.dataclasses import dataclass
 
 from . import _wire
+
+SCHEMA_VERSION = 1
+
+
+def _to_isodate(v: datetime):
+    """datetime -> '...Z', datetime.min -> None"""
+    if v is None or getattr(v, 'year', 1) <= 1:
+        return None
+    if v.tzinfo is None:
+        v = v.replace(tzinfo=timezone.utc)
+    return v.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
 class LablinkInfo(BaseModel):
@@ -88,26 +101,59 @@ class InstrumentInfo(BaseModel):
         return _to_instrument_info(data)
 
 
-class MeasurementInfo(BaseModel):
+@dataclass
+class MeasurementSoftwareInfo:
+    version: str
+    name: str = 'PyPalmSens'
+
+
+@dataclass
+class MeasurementMethodInfo:
+    guid: str
+    name: str
+    created: AwareDatetime
+    modified: AwareDatetime
+
+
+@dataclass
+class MeasurementInstrumentInfo:
+    manufacturer: str
+    serial_number: str
+    model: str
+    firmware_version: str
+    firmware_release_date: datetime | None
+    hardware_version: str
+    multichannel_index: int
+    multichannel_group: str = ''
+    multichannel_id: str = ''
+
+
+@dataclass
+class MeasurementInfo:
     """Measurement metadata."""
 
     guid: str
     created: AwareDatetime
     modified: AwareDatetime
     name: str
-    user_name: str
-    # instrument: str  = ''
-    # Method: str  = ''
-    # Software: str  = ''
-    # raw_data: str  = ''
-    # curve_data: str  = ''
-    # ir_compensation: float = 0.0
+    operator: str
+    type: str
+    software: MeasurementSoftwareInfo
+    instrument: MeasurementInstrumentInfo
+    method: MeasurementMethodInfo
+    parameters: dict[str, Any] = Field(default_factory=dict)
 
     @staticmethod
     def from_dto(dto: _wire.MeasurementResult) -> MeasurementInfo:
         from ._mapping import _to_measurement_info
 
         return _to_measurement_info(dto)
+
+    def to_attrs(self, *, data_origin: str = 'raw') -> dict[str, Any]:
+        """Return Dataset.attrs-ready metadata."""
+        from .._data import build_attrs
+
+        return build_attrs(self, data_origin=data_origin)
 
 
 class UserInfo(BaseModel):

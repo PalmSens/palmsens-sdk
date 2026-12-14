@@ -21,7 +21,9 @@ def humanize(resource_key: str) -> str:
 
 
 class LablinkApiError(ConnectionError):
-    """Base class for errors returned by the Lablink API."""
+    """Base class for errors returned by the Lablink API.
+
+    Also covers errors withotu a status code (e.g. malformed responses)."""
 
     def __init__(
         self,
@@ -44,15 +46,24 @@ class LablinkApiError(ConnectionError):
 
 
 class NoActiveMeasurementError(LablinkApiError):
-    """The instrument has no active measurement."""
+    """The instrument has no active measurement.
+
+    For example, pausing, resuming, or aborting one that never started.
+    """
 
 
 class LablinkClientError(LablinkApiError):
-    """4xx client error."""
+    """4xx client error.
+
+    The request is invalid (bad credentials, unknown instrument, ...).
+    """
 
 
 class LablinkServerError(LablinkApiError):
-    """5xx server error."""
+    """5xx server error.
+
+    The server failed to process the request.
+    """
 
 
 _CUSTOM_MESSAGES: dict[str, str] = {

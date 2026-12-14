@@ -45,7 +45,7 @@ Discovery is mDNS, so the device has to be on the same subnet as this host.
 ## Connecting
 
 Connect to the device using the [Instance][pypalmsens.lablink.Instance] class.
-Use [Instance.get_info][pypalmsens.lablink.Instance.get_info] to get device information, such as its name, model, and lablink version number.
+Use [Instance.get_info][pypalmsens.lablink.Instance.get_info] to get device information, such as its name, model, and Lablink version number.
 
 ```pycon
 >>> instance = lablink.Instance('http://192.168.0.123')

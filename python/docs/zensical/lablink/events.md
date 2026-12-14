@@ -19,7 +19,7 @@ pip install signalrcore websockets
 
 Every Lablink instance exposes a single hub at `/hub`.
 
-A plain `/hub` connection receives lablink-wide events, see below.
+A plain `/hub` connection receives Lablink-wide events, see below.
 Use [Session.get_signalr_url][pypalmsens.lablink.Session.get_signalr_url] to build that URL from your session.
 
 ```pycon

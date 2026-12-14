@@ -31,6 +31,7 @@ With PyPalmSens, you can:
 - Perform [peak detection](https://dev.palmsens.com/python/latest/_attachments/reference/data/#pypalmsens.data.Curve.find_peaks)
 - Do [Equivalent Circuit Fitting](https://dev.palmsens.com/python/latest/_attachments/circuit_fitting) on impedance data
 - Take [manual control](https://dev.palmsens.com/python/latest/_attachments/examples/#manual-control) of the cell
+- Manage your [Lablink Hub](https://dev.palmsens.com/python/latest/_attachments/lablink) or [RackMount 16CH](https://dev.palmsens.com/python/latest/_attachments/lablink/rackmount)
 
 To install:
 

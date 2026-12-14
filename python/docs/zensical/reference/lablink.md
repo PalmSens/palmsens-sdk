@@ -1,6 +1,6 @@
 # Lablink
 
-Use this module to connect to your lablink server, manage instruments, start experiments, and retrieve data.
+Use this module to connect to your Lablink server, manage instruments, start experiments, and retrieve data.
 
 Basic usage:
 

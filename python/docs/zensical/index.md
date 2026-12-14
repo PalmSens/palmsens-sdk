@@ -25,6 +25,7 @@ With PyPalmSens, you can:
 - Do [Equivalent Circuit Fitting](circuit_fitting.md) on impedance data
 - Take [manual control](examples.md#manual-control) of the cell
 - [Read and write method and data files](files.md)
+- Manage your [Lablink Hub](lablink/index.md) or [RackMount 16CH](lablink/rackmount.md)
 
 To install:
 

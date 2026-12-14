@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pypalmsens.lablink._data import _build_params
+from pypalmsens.lablink.models._mapping import _build_params
 
 FLAT = {
     'Potential': '[0]',
@@ -47,19 +47,3 @@ def test_attrs(source):
     attrs = _build_params(inp)
     for key, value in attrs.items():
         assert isinstance(value, (str, int, float, bool)), key
-
-
-# @pytest.mark.parametrize('method_file', DATA)
-# def test_regression(method_file: Path, data_regression: DataRegressionFixture) -> None:
-#     """Use `pytest --force-regen` to regenerate regression data."""
-#     with open(method_file) as f:
-#         dct = yaml.safe_load(f)
-
-#     method = technique_adapter.validate_python(dct)
-
-#     try:
-#         payload = to_payload(method)
-#     except NotImplementedError as exc:
-#         pytest.skip(f'{method_file.stem} is guarded: {exc}')
-
-#     data_regression.check(payload)

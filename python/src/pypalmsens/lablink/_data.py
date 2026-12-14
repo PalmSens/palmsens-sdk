@@ -10,7 +10,7 @@ from pypalmsens.lablink.models._public import MeasurementInfo
 SCHEMA_VERSION = 1
 
 
-def _to_isodate(v: datetime):
+def _to_isodate(v: datetime | None):
     """datetime -> '...Z', datetime.min -> None"""
     if v is None or getattr(v, 'year', 1) <= 1:
         return None
@@ -43,8 +43,7 @@ def build_attrs(measurement: MeasurementInfo, *, data_origin: str = 'raw') -> di
         'instrument.firmware_release_date': _to_isodate(
             measurement.instrument.firmware_release_date
         )
-        if measurement.instrument.firmware_release_date
-        else '',
+        or '',
         'instrument.hardware_version': measurement.instrument.hardware_version,
         'instrument.multichannel_index': measurement.instrument.multichannel_index,
         'instrument.multichannel_group': measurement.instrument.multichannel_group,

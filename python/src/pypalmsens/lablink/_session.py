@@ -275,7 +275,10 @@ class Session:
             The measurement metadata.
         """
         raw_info = await self._get_measurement_raw_info(ref)
-        return MeasurementInfo.from_dto(raw_info)
+        meas_info = MeasurementInfo.from_dto(raw_info)
+        if isinstance(ref, Measurement):
+            ref._info = meas_info
+        return meas_info
 
     async def get_measurement(self, ref: Measurement | str) -> Measurement:
         """(Re-)Attach a measurement object to this session.

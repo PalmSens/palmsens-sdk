@@ -94,7 +94,9 @@ def _convert_raw(name: str, raw: Any):
     else:
         value = seq
 
-    if not isinstance(value, bool) and isinstance(value, (int, float)):
+    if isinstance(value, bool):
+        value = int(value)
+    elif isinstance(value, (int, float)):
         for suffix, unit in PARAM_UNITS:
             if name.endswith(suffix):
                 new_name = f'{new_name}_{unit}'
@@ -107,6 +109,8 @@ def _build_params(wire: MethodResult) -> dict[str, Any]:
     attrs = {}
 
     for name, raw in wire.Parameters.items():
+        if name.startswith('Curves'):
+            continue
         if name.startswith('Levels/'):
             _, index, _, name = name.split('/')
             prefix = f'level.{index}.'

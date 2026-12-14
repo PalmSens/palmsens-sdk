@@ -65,7 +65,16 @@ PARAM_UNITS = (
 )
 
 
-CAMEL_PATTERN = re.compile(r'(?<!^)(?=[A-Z])')
+CAMEL_PATTERN = re.compile(
+    r"""
+    (?<=[a-z0-9])      # previous char is lowercase letter or digit
+    (?=[A-Z])          # next char is uppercase letter
+    |
+    (?<=[A-Z])         # previous char is uppercase
+    (?=[A-Z][a-z])     # followed by uppercase then lowercase (acronym end)
+    """,
+    re.VERBOSE,
+)
 
 
 def _camel_to_snake(name: str) -> str:

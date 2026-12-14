@@ -146,7 +146,7 @@ When writing data, note that a few restrictions apply to `.attrs`:
 
 1. `None` is not a valid netCDF attribute value. Attribute fields set to `None` will raise a `TypeError` in [to_netcdf][xarray.Dataset.to_netcdf].
 2. `bool` is not a valid netCDF attribute type. Attributes may only be characters, integers or floats, so a `True`/`False` attribute fails with `TypeError: illegal data type for attribute ..., got b1`. PyPalmSens stores flags as `int` (0/1).
-3. Nested dicts are not allowed in attributes, so `params` and other attributes must stay flattened. PyPalmSens uses `.` as a pseudo-nesting.
+3. Nested dicts are not allowed in attributes, so `params` and other attributes must stay flattened.
 
 ## Plotting
 

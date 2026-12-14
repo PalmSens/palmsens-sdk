@@ -15,12 +15,10 @@ except LablinkApiError as e:
 
 **Classes:**
 
-| Exception | Meaning |
-|---|---|
-| [`LablinkApiError`][pypalmsens.lablink.LablinkApiError] | Base class, also covers errors without a status code (e.g. a malformed response) |
-| [`LablinkClientError`][pypalmsens.lablink.LablinkClientError] | Client errors (4xx): the request is invalid (bad credentials, unknown instrument, ...) |
-| [`LablinkServerError`][pypalmsens.lablink.LablinkServerError] | Server error (5xx): the server failed to process the request |
-| [`NoActiveMeasurementError`][pypalmsens.lablink.NoActiveMeasurementError] | The instrument has no active measurement (e.g. pausing, resuming, or aborting one that never started) |
+- [`LablinkApiError`][pypalmsens.lablink.LablinkApiError] – Base class for API errors
+- [`LablinkClientError`][pypalmsens.lablink.LablinkClientError] – Client errors (4xx)
+- [`LablinkServerError`][pypalmsens.lablink.LablinkServerError] – Server errors (5xx)
+- [`NoActiveMeasurementError`][pypalmsens.lablink.NoActiveMeasurementError] – No active measurement
 
 ::: pypalmsens.lablink.LablinkApiError
 ::: pypalmsens.lablink.NoActiveMeasurementError

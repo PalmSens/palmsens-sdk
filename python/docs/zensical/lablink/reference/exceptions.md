@@ -1,6 +1,6 @@
 # Exceptions
 
-All errors raised by the lablink API derive from `LablinkApiError`. The error carries the server's `status_code` and `response` for programmatic handling.
+All errors raised by the Lablink API derive from `LablinkApiError`. The error carries the server's `status_code` and `response` for programmatic handling.
 
 For example:
 

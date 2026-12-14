@@ -1,7 +1,7 @@
 # Concepts
 
 The Lablink API uses a small vocabulary consistently. Once the pattern is clear, the rest of the reference follows from it.
-For a worked example, see the [lablink introduction](./index.md).
+For a worked example, see the [Lablink introduction](./index.md).
 
 ## References, handles, and data
 

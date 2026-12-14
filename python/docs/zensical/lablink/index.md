@@ -2,7 +2,7 @@
 
 The [pypalmsens.lablink][] module lets you connect to a Lablink server and control the instruments or channels attached to it.
 
-The lablink Python API works with these products:
+The Lablink Python API works with these products:
 
 - [Lablink Hub](https://www.palmsens.com/product/lablink-hub/)
 - [RackMount 16CH](https://www.palmsens.com/product/rackmount-16ch/) (embedded Lablink Hub)

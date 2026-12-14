@@ -4,7 +4,7 @@ The reference for the [pypalmsens.lablink][] module: connecting to Lablink insta
 
 ## Functions
 
-- [`discover`][pypalmsens.lablink.discover] – Discover lablink instances on the network
+- [`discover`][pypalmsens.lablink.discover] – Discover Lablink instances on the network
 
 ## Classes
 

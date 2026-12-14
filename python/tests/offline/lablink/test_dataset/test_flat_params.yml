@@ -1,5 +1,5 @@
 cell_mode_after_measurement: CellModeAfterMeasurementOff
 interval_time_s: 0.01
-potential_ocp: false
+potential_ocp: 0
 potential_v: 0
 run_time_s: 0.1

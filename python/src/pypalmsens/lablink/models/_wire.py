@@ -477,7 +477,7 @@ class MeasurementInstrumentResult(BaseModel):
     )
     Serial: InstrumentSerial
     Model: InstrumentModel
-    LicenseSettings: LicenseSettingsPatchResult
+    LicenseSettings: LicenseSettingsPatchResult | None
     FirmwareVersion: FirmwareVersionResult
     HardwareVersion: HardwareVersionResult
     InstrumentDisplayName: str

@@ -106,11 +106,7 @@ def update_python(new_tag: str, new_version: str, previous_tag: str | None = Non
     """)
 
     TEMPLATE_GH_RELEASES = dedent("""\
-    PyPalmSens {new_version} is now available on PyPi.
-
-    To upgrade: `pip install pypalmsens -U`.
-
-    For more information, see [the documentation](https://dev.palmsens.com/python/latest/_attachments/releases/#{anchor})
+    PyPalmSens {new_version} is now available on PyPI. To upgrade: `pip install pypalmsens -U`. See [the documentation](https://dev.palmsens.com/python/latest/_attachments/releases/#{anchor}) for more information.
 
     ## What's changed
 

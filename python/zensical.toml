@@ -108,6 +108,7 @@ nav = [
   { "Changelog" = [{ "Changelog" = [
       "releases/index.md",
       # Latest
+      { "PyPalmSens 2.4.0" = "releases#pypalmsens-240"},
       { "PyPalmSens 2.3.0" = "releases#pypalmsens-230"},
       { "PyPalmSens 2.2.0" = "releases/#pypalmsens-220"},
       { "PyPalmSens 2.1.0" = "releases/#pypalmsens-210"},

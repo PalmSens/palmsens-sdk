@@ -1,6 +1,99 @@
 # Changelog
 
 <!-- Latest-->
+## PyPalmSens 2.4.0
+
+> :fontawesome-brands-github: <a href="https://github.com/palmsens/palmsens-sdk/releases/tag/python-2.4.0">python-2.4.0</a>
+| :fontawesome-brands-python: <a href="https://pypi.org/project/pypalmsens/2.4.0">pypalmsens-2.4.0</a>
+| :fontawesome-solid-calendar: 2026-12-15
+
+This release adds support for Lablink, offline checks for device method support, and revised multiplexer channel numbering.
+
+### Lablink Hub and Rackmount 16CH support
+
+PyPalmSens now supports the [Lablink Hub](https://www.palmsens.com/product/lablink-hub/) and [Rackmount 16CH](https://www.palmsens.com/product/rackmount-16ch/). Use the `pypalmsens.lablink` module to connect to your Lablink instance, manage instruments and channels, start measurements, and dowload data.
+
+```python
+import pypalmsens as ps
+from pypalmsens import lablink
+
+hub = lablink.Instance('https://192.168.0.123/')
+session = await hub.login('Alice', 'hunter2')
+
+method = ps.ChronoAmperometry(run_time=10)  # s
+
+instrument, *_ = instruments
+
+async with instrument.claim() as claim:
+    job = await claim.start_measurement(method=method)
+    measurement = await job
+
+data = await measurement.get_data()
+```
+
+See [the Lablink documentation section](https://dev.palmsens.com/python/latest/_attachments/lablink/) for more information.
+
+Lablink is under active development. Although the Python API should mostly hold up, method names and signatures may change in future versions. Keep an eye on the changelog and [support status page](https://dev.palmsens.com/python/latest/_attachments/lablink/status/).
+
+### Offline capabilities support
+
+This release adds and offline check for device support in methods.
+Use method.capability_errors() to show a list of potential issues,
+and method.supports() to return True/False depending on whether a method is supported:
+
+```pycon
+>>> method = ps.CyclicVoltammetry()
+>>> method.current_range.min = '100pA'
+>>> method.capability_errors('emstat4hr')
+["Unsupported current range value: min='100pA'"]
+>>> method.supports('emstat4hr')
+False
+>>> method.supports('palmsens4')
+True
+```
+
+### Consistent 1-based multiplexer channel numbers
+
+Multiplexer channel numbers are now 1-based throughout the Python API, matching
+the numbers on the multiplexer and in PSTrace. The instrument's 0-based indices
+stay internal and no longer surface.
+
+Before:
+
+```python
+manager.set_multiplexer_channel(0)     # selects channel 1
+curve.mux_channel                      # 0 for channel 1, -1 when unused
+```
+
+After:
+
+```python
+manager.select_multiplexer_channel(1)  # errors when out of range
+curve.mux_channel                      # 1 for channel 1, None when unused
+```
+
+`settings.Multiplexer.channels` now validates the channel number: values outside 1-128 raise a
+`ValidationError` instead of a .NET index error.
+
+The documentation better explains the behaviour and is now consistent with the API.
+
+### What's changed
+
+- Consistent 1-based multiplexer channel numbers ([#564](https://github.com/palmsens/palmsens-sdk/pull/564))
+- Add offline capabilities + supported ranges check ([#533](https://github.com/palmsens/palmsens-sdk/pull/533))
+- Fix `is_measuring` always returning False ([#544](https://github.com/palmsens/palmsens-sdk/pull/544))
+- Fix hw sync for CA ([#555](https://github.com/palmsens/palmsens-sdk/pull/555))
+- Refactor test suite into offline / instrument / lablink suites ([#546](https://github.com/palmsens/palmsens-sdk/pull/546))
+
+#### Lablink integration
+
+- Add Lablink support ([#558](https://github.com/palmsens/palmsens-sdk/pull/558), [#563](https://github.com/palmsens/palmsens-sdk/pull/563), [#566](https://github.com/palmsens/palmsens-sdk/pull/566), [#570](https://github.com/palmsens/palmsens-sdk/pull/570), [#574](https://github.com/palmsens/palmsens-sdk/pull/574))
+- Implement pure-Python method mapper to avoid DDL dependency ([#531](https://github.com/palmsens/palmsens-sdk/pull/531), [#556](https://github.com/palmsens/palmsens-sdk/pull/556))
+- Update user API and fix issues found while testing Lablink ([#569](https://github.com/palmsens/palmsens-sdk/pull/569), [#568](https://github.com/palmsens/palmsens-sdk/pull/568))
+- Document supported Lablink SignalR events and update Lablink documentation ([#571](https://github.com/palmsens/palmsens-sdk/pull/571), [#573](https://github.com/palmsens/palmsens-sdk/pull/573))
+- Tests and maintenance: refactor, fix broken tests, and improve regression coverage ([#534](https://github.com/palmsens/palmsens-sdk/pull/534), [#548](https://github.com/palmsens/palmsens-sdk/pull/548), [#572](https://github.com/palmsens/palmsens-sdk/pull/572))
+- Track Lablink API endpoint implementation status in a status table ([#545](https://github.com/palmsens/palmsens-sdk/pull/545), [#547](https://github.com/palmsens/palmsens-sdk/pull/547), [#577](https://github.com/palmsens/palmsens-sdk/pull/577))
+
 ## PyPalmSens 2.3.0
 
 > :fontawesome-brands-github: <a href="https://github.com/palmsens/palmsens-sdk/releases/tag/python-2.3.0">python-2.3.0</a>

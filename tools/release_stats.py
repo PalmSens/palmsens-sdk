@@ -56,8 +56,6 @@ for release in data:
         downloads = sum(asset['download_count'] for asset in assets)
         count[f'{component} (github)'] += downloads
 
-        print
-
 count['python (pypi)'] = get_pypi_downloads()
 
 print('\n# Total downloads')

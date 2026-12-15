@@ -76,7 +76,7 @@ def insert_nav(new_version: str):
         else:
             ref = new_version.replace('.', '')
             new_string = (
-                f'{indentation}{{ "PyPalmSens {new_version}" = "releases#pypalmsens-{ref}" }}'
+                f'{indentation}{{ "PyPalmSens {new_version}" = "releases#pypalmsens-{ref}"}},'
             )
             print(new_string)
 
@@ -106,11 +106,7 @@ def update_python(new_tag: str, new_version: str, previous_tag: str | None = Non
     """)
 
     TEMPLATE_GH_RELEASES = dedent("""\
-    PyPalmSens {new_version} is now available on PyPi.
-
-    To upgrade: `pip install pypalmsens -U`.
-
-    For more information, see [the documentation](https://dev.palmsens.com/python/latest/_attachments/releases/#{anchor})
+    PyPalmSens {new_version} is now available on PyPI. To upgrade: `pip install pypalmsens -U`. See [the documentation](https://dev.palmsens.com/python/latest/_attachments/releases/#{anchor}) for more information.
 
     ## What's changed
 

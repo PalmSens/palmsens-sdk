@@ -108,7 +108,7 @@ Path: `/Instruments`
 | POST | `/Instruments/ResumeMeasurement` | `Resume` |  | ✓ |
 | POST | `/Instruments/AbortMeasurement` | `Abort` |  | ✓ |
 | POST | `/Instruments/SetCustomName` | `SetCustomName` | ✓ |  |
-| POST | `/Instruments/ConfigureInstrument` | `ConfigureInstrument` |  | ✓ |
+| POST | `/Instruments/ConfigureInstrument` | `ConfigureInstrument` |  | partial |
 | POST | `/Instruments/SendWorkflow` | `SendWorkflow` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
 | POST | `/Instruments/Configuration` | `GetConfiguration` |  | todo |
 | POST | `/Instruments/Instrument2Configuration` | `GetInstrument2Configuration` | ✓ | n/a |
@@ -119,12 +119,12 @@ Path: `/Instrument` (single instrument)
 
 | Method | Path | Action | Internal | Python |
 |---|---|---|---|---|
-| GET | `/Instrument/{serial}/GetSignalRUrl` | `GetSignalRUrl` | ✓ | n/a |
-| GET | `/Instrument/{serial}/Capabilities` | `GetCapabilities` | ✓ | n/a |
-| GET | `/Instrument/{serial}/Configuration` | `GetConfiguration` |  | todo |
+| GET | `/Instrument/{serial}/GetSignalRUrl` | `GetSignalRUrl` | ✓ | not used |
+| GET | `/Instrument/{serial}/Capabilities` | `GetCapabilities` | ✓ | not final |
+| GET | `/Instrument/{serial}/Configuration` | `GetConfiguration` |  | not final |
 | GET | `/Instrument/{serial}/Instrument2Configuration` | `GetInstrument2Configuration` | ✓ | n/a |
 | GET | `/Instrument/{serial}/CurrentMeasurement` | `CurrentMeasurement` |  | ✓ |
-| GET | `/Instrument/{serial}/State` | `GetInstrumentState` |  | later |
+| GET | `/Instrument/{serial}/State` | `GetInstrumentState` |  | not final |
 | POST | `/Instrument/{serial}/Claim` | `Claim` |  | ✓ |
 | POST | `/Instrument/{serial}/ManualClaim` | `ManualClaim` |  | ✓ |
 | POST | `/Instrument/{serial}/Unclaim` | `Unclaim` |  | ✓ |
@@ -136,7 +136,7 @@ Path: `/Instrument` (single instrument)
 | POST | `/Instrument/{serial}/ResumeMeasurement` | `Resume` |  | ✓ |
 | POST | `/Instrument/{serial}/AbortMeasurement` | `Abort` |  | ✓ |
 | POST | `/Instrument/{serial}/SetCustomName` | `SetCustomName` |  | ✓ |
-| POST | `/Instrument/{serial}/ConfigureInstrument` | `ConfigureInstrument` |  | ✓ |
+| POST | `/Instrument/{serial}/ConfigureInstrument` | `ConfigureInstrument` |  | partial |
 | POST | `/Instrument/{serial}/SendWorkflow` | `SendScript` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
 | GET | `/Instrument/{serial}/CurrentWorkflow` | `CurrentWorkflow` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
 

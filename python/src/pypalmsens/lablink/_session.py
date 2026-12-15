@@ -11,14 +11,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from typing import Any
 
 import httpx2
 import xarray as xr
 
 from ..types import MethodTypeCompatible
 from ._client import HttpClient
-from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch
+from ._instrument import Instrument, InstrumentClaim, InstrumentClaimBatch, JsonDict
 from ._measurement import Measurement, MeasurementJob
 from ._reader import RawDatasetReader, combine_datasets
 from .models import LablinkInfo
@@ -66,7 +65,7 @@ class Session:
 
         self._info: LablinkInfo | None = None
         self._instruments: list[Instrument] = []
-        self._instrument_info: dict[str, dict[str, Any]] = {}
+        self._instrument_info: dict[str, JsonDict] = {}
 
     @property
     def base_url(self) -> str:
@@ -121,7 +120,7 @@ class Session:
         return str(self._base_url.copy_with(path='/hub'))
 
     @property
-    def instrument_info(self) -> dict[str, dict[str, Any]]:
+    def instrument_info(self) -> dict[str, dict[str, JsonDict]]:
         """The instrument info from the most recent [get_instrument_info][] call.
 
         May be stale or empty. Use [list_instruments][] or
@@ -146,10 +145,14 @@ class Session:
             Instrument(serial_number=serial, session=self) for serial in self._instrument_info
         ]
 
-    async def get_instrument_info(self) -> dict[str, dict[str, Any]]:
+    async def get_instrument_info(self) -> dict[str, JsonDict]:
         """Get info dictionary for currently attached instruments.
 
         Refreshes the [instrument_info][] dictionary and caches it in-place.
+
+        Returns the result objects from the server's response unchanged.
+        The return type is provisional, because the end point has no published schema yet.
+        Expect it the return type to change in future versions.
 
         Returns
         -------

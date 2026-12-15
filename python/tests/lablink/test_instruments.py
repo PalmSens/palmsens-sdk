@@ -24,6 +24,7 @@ async def test_list_instruments(session: lablink.Session):
 async def test_instrument_reads(session: lablink.Session):
     instrument, *_ = await session.list_instruments()
 
+    assert isinstance(await instrument.get_info(), dict)
     assert isinstance(await instrument.get_capabilities(), dict)
     assert isinstance(await instrument.get_configuration(), dict)
     assert isinstance(await instrument.get_state(), dict)

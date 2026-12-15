@@ -40,7 +40,7 @@ LablinkInfo(name='RM16CHES4000', ...)
 ('RM16CHES4000', '1.2.6', '4482602000000')
 ```
 
-The serial number matches the sticker on the bottom of the hub, so you can use it to identify the correct one. `get_info()` warns when the hub reports a server version outside the range this SDK supports, given by `pypalmsens.lablink.SUPPORTED`.
+The serial number matches the sticker on the bottom of the hub, so you can use it to identify the correct one. [Instance.get_info][pypalmsens.lablink.Instance.get_info] warns when the hub reports a server version outside the range this SDK supports, given by `pypalmsens.lablink.SUPPORTED`.
 
 ### Discovering instances
 
@@ -112,7 +112,7 @@ An [Instrument][pypalmsens.lablink.Instrument] references an instrument by its s
 'ES4LR24O0001'
 ```
 
-`instrument.info` holds the raw instrument record from the hub: `Model`, `DefaultInstrumentName`, `IsClaimed`, `ClaimOwnerUsername`, etc. It is populated by the most recent `list_instruments()` or `get_instrument_info()` call, so it may be stale.
+`instrument.info` holds the raw instrument record from the hub: `Model`, `DefaultInstrumentName`, `IsClaimed`, `ClaimOwnerUsername`, etc. It is populated by the most recent [Session.list_instruments][pypalmsens.lablink.Session.list_instruments] or [Instrument.get_info][pypalmsens.lablink.Instrument.get_info] call, so it may be stale.
 
 ### Claiming instruments
 

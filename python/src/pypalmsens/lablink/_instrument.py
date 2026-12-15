@@ -51,6 +51,9 @@ if TYPE_CHECKING:
     from ._session import Session
 
 
+JsonDict = dict[str, Any]
+
+
 @runtime_checkable
 class Releasable(Protocol):
     async def release(self) -> None: ...
@@ -64,7 +67,7 @@ class InstrumentReadsMixin:
     _session: Session
 
     @property
-    def info(self) -> dict[str, Any]:
+    def info(self) -> JsonDict:
         """The instrument info from the most recent [get_info][] call.
 
         May be stale or empty.
@@ -78,13 +81,17 @@ class InstrumentReadsMixin:
         if errors:
             raise MethodIncompatibleError(method=method, model=model, errors=errors)
 
-    async def get_info(self) -> dict[str, Any]:
-        """Get info for instrument.
+    async def get_info(self) -> JsonDict:
+        """Get info for instrument as a raw JSON object.
+
+        Returns the result object from the server's response unchanged.
+        The return type is provisional, because the end point has no published schema yet.
+        Expect it the return type to change in future versions.
 
         Returns
         -------
-        info : dict[str, Any]
-            Dictionary with instrument info.
+        info : JsonDict
+            The decoded JSON response as a plain `dict`.
         """
         info = await self._session.get_instrument_info()
         return info[self._serial]
@@ -104,25 +111,33 @@ class InstrumentReadsMixin:
         )
         return str(url)
 
-    async def get_configuration(self) -> dict[str, Any]:
-        """Get the current configuration for this instrument.
+    async def get_configuration(self) -> JsonDict:
+        """Get the current configuration for this instrument as a raw JSON object.
+
+        Returns the result object from the server's response unchanged.
+        The return type is provisional, because the end point has no published schema yet.
+        Expect it the return type to change in future versions.
 
         Returns
         -------
-        dict[str, Any]
-            Dictionary with current configuration.
+        JsonDict
+            The decoded JSON response as a plain `dict`.
         """
         response = await self._session._http.get(f'/Instrument/{self._serial}/Configuration')
         data = response.json()
         return data['result']
 
-    async def get_capabilities(self) -> dict[str, Any]:
-        """Fetch the capabilities of this instrument.
+    async def get_capabilities(self) -> JsonDict:
+        """Fetch the capabilities of this instrument as a raw JSON object.
+
+        Returns the result object from the server's response unchanged.
+        The return type is provisional, because the end point has no published schema yet.
+        Expect it the return type to change in future versions.
 
         Returns
         -------
-        dict[str, Any]
-            Dictionary with supported features.
+        JsonDict
+            The decoded JSON response as a plain `dict`.
         """
         response = await self._session._http.get(f'/Instrument/{self._serial}/Capabilities')
         data = response.json()
@@ -148,13 +163,17 @@ class InstrumentReadsMixin:
         guid = data['result']['id']
         return Measurement(guid=guid, session=self._session)
 
-    async def get_state(self) -> dict[str, Any]:
-        """Fetch the current state of this instrument.
+    async def get_state(self) -> JsonDict:
+        """Fetch the current state of this instrument as a raw JSON object.
+
+        Returns the result object from the server's response unchanged.
+        The return type is provisional, because the end point has no published schema yet.
+        Expect it the return type to change in future versions.
 
         Returns
         -------
-        dict[str, Any]
-            dictionary describing the current device state.
+        JsonDict
+            The decoded JSON response as a plain `dict`.
         """
         response = await self._session._http.get(f'/Instrument/{self._serial}/State')
         data = response.json()

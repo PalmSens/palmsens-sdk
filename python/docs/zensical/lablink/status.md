@@ -1,8 +1,15 @@
 # Support status
 
-The latest version of PyPalmSens supports Lablink version 1.2.
+Each PyPalmSens release targets a specific Lablink server version. Compatibility is tracked below.
 
 This page documents what is currently supported.
+
+| PyPalmSens | Lablink server | Status |
+|---|---|---|
+| 2.4.0 | 1.2 | Supported |
+| dev | 1.3 | In development |
+
+Here _dev_ is the unreleased development build. The supported server range is checked at runtime by `pypalmsens.lablink.SUPPORTED`. [Instance.get_info][pypalmsens.lablink.Instance.get_info] warns when the Lablink server reports a version outside it.
 
 !!! note "Lablink API not final"
 
@@ -68,18 +75,18 @@ Base route: `api/v1`. The _Internal_ and _Python_ columns track the implementati
 
 Path: `/Auth` (anonymous)
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
-| POST | `/Auth/Register` | `Register` |  | ✓ |
-| POST | `/Auth/ApiKey`   | `ApiKey` |  | ✓ |
+| POST | `/Auth/Register` | `Register` |  | 2.4.0 |
+| POST | `/Auth/ApiKey`   | `ApiKey` |  | 2.4.0 |
 
 ### Home
 
 Path: `/Home` (anonymous)
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
-| GET | `/Home/GetInfo` | `GetInfo` |  | ✓ |
+| GET | `/Home/GetInfo` | `GetInfo` |  | 2.4.0 |
 | GET | `/Home/GetConnectionType` | `GetConnectionType` | ✓ | n/a |
 | GET | `/Home/DiscoverLablinkList` | `DiscoverLablinkList` | ✓ | n/a |
 
@@ -87,7 +94,7 @@ Path: `/Home` (anonymous)
 
 Path: /DataSets
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
 | GET | `/DataSets/{dataSetId:guid}/{dataValuesId:guid}` | `GetDataValues` (`FileStreamResult`, range processing enabled) |  | wip |
 
@@ -95,18 +102,18 @@ Path: /DataSets
 
 Path: `/Instruments`
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
-| GET | `/Instruments` | `Get` (all instruments) |  | ✓ |
+| GET | `/Instruments` | `Get` (all instruments) |  | 2.4.0 |
 | POST | `/Instruments/State` | `GetInstrumentState` |  | todo |
-| POST | `/Instruments/Claim` | `Claim` |  | ✓ |
-| POST | `/Instruments/ManualClaim` | `ForceClaim` |  | ✓ |
-| POST | `/Instruments/Unclaim` | `Unclaim` |  | ✓ |
-| POST | `/Instruments/StartMeasurement` | `Start` |  | ✓ |
-| POST | `/Instruments/SkipPreMeasurementStage` | `SkipPreMeasurementStage` |  | ✓ |
-| POST | `/Instruments/PauseMeasurement` | `Pause` |  | ✓ |
-| POST | `/Instruments/ResumeMeasurement` | `Resume` |  | ✓ |
-| POST | `/Instruments/AbortMeasurement` | `Abort` |  | ✓ |
+| POST | `/Instruments/Claim` | `Claim` |  | 2.4.0 |
+| POST | `/Instruments/ManualClaim` | `ForceClaim` |  | 2.4.0 |
+| POST | `/Instruments/Unclaim` | `Unclaim` |  | 2.4.0 |
+| POST | `/Instruments/StartMeasurement` | `Start` |  | 2.4.0 |
+| POST | `/Instruments/SkipPreMeasurementStage` | `SkipPreMeasurementStage` |  | 2.4.0 |
+| POST | `/Instruments/PauseMeasurement` | `Pause` |  | 2.4.0 |
+| POST | `/Instruments/ResumeMeasurement` | `Resume` |  | 2.4.0 |
+| POST | `/Instruments/AbortMeasurement` | `Abort` |  | 2.4.0 |
 | POST | `/Instruments/SetCustomName` | `SetCustomName` | ✓ |  |
 | POST | `/Instruments/ConfigureInstrument` | `ConfigureInstrument` |  | partial |
 | POST | `/Instruments/SendWorkflow` | `SendWorkflow` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
@@ -117,25 +124,25 @@ Path: `/Instruments`
 
 Path: `/Instrument` (single instrument)
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
 | GET | `/Instrument/{serial}/GetSignalRUrl` | `GetSignalRUrl` | ✓ | not used |
 | GET | `/Instrument/{serial}/Capabilities` | `GetCapabilities` | ✓ | not final |
 | GET | `/Instrument/{serial}/Configuration` | `GetConfiguration` |  | not final |
 | GET | `/Instrument/{serial}/Instrument2Configuration` | `GetInstrument2Configuration` | ✓ | n/a |
-| GET | `/Instrument/{serial}/CurrentMeasurement` | `CurrentMeasurement` |  | ✓ |
+| GET | `/Instrument/{serial}/CurrentMeasurement` | `CurrentMeasurement` |  | 2.4.0 |
 | GET | `/Instrument/{serial}/State` | `GetInstrumentState` |  | not final |
-| POST | `/Instrument/{serial}/Claim` | `Claim` |  | ✓ |
-| POST | `/Instrument/{serial}/ManualClaim` | `ManualClaim` |  | ✓ |
-| POST | `/Instrument/{serial}/Unclaim` | `Unclaim` |  | ✓ |
-| POST | `/Instrument/{serial}/SetCellMode` | `SetCellMode` |  | ✓ |
-| POST | `/Instrument/{serial}/SetCellState` | `SetCellSate` (sic in code) |  | ✓ |
-| POST | `/Instrument/{serial}/StartMeasurement` | `StartMeasurement` |  | ✓ |
-| POST | `/Instrument/{serial}/SkipPreMeasurementStage` | `SkipPretreatment` |  | ✓ |
-| POST | `/Instrument/{serial}/PauseMeasurement` | `Pause` |  | ✓ |
-| POST | `/Instrument/{serial}/ResumeMeasurement` | `Resume` |  | ✓ |
-| POST | `/Instrument/{serial}/AbortMeasurement` | `Abort` |  | ✓ |
-| POST | `/Instrument/{serial}/SetCustomName` | `SetCustomName` |  | ✓ |
+| POST | `/Instrument/{serial}/Claim` | `Claim` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/ManualClaim` | `ManualClaim` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/Unclaim` | `Unclaim` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetCellMode` | `SetCellMode` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetCellState` | `SetCellSate` (sic in code) |  | 2.4.0 |
+| POST | `/Instrument/{serial}/StartMeasurement` | `StartMeasurement` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SkipPreMeasurementStage` | `SkipPretreatment` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/PauseMeasurement` | `Pause` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/ResumeMeasurement` | `Resume` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/AbortMeasurement` | `Abort` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetCustomName` | `SetCustomName` |  | 2.4.0 |
 | POST | `/Instrument/{serial}/ConfigureInstrument` | `ConfigureInstrument` |  | partial |
 | POST | `/Instrument/{serial}/SendWorkflow` | `SendScript` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
 | GET | `/Instrument/{serial}/CurrentWorkflow` | `CurrentWorkflow` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
@@ -144,37 +151,37 @@ Path: `/Instrument` (single instrument)
 
 Path: `/Instrument` (manual control)
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
-| POST | `/Instrument/{serial}/SetCurrentRange` | `SetCurrentRangeAsync` |  | ✓ |
-| POST | `/Instrument/{serial}/SetPotentialRange` | `SetPotentialRangeAsync` |  | ✓ |
-| POST | `/Instrument/{serial}/SetCurrent` | `SetCurrentAsync` |  | ✓ |
-| POST | `/Instrument/{serial}/SetPotential` | `SetPotentialAsync` |  | ✓ |
-| POST | `/Instrument/{serial}/SetBiPotState` | `SetBiPotStateAsync` |  | ✓ |
-| POST | `/Instrument/{serial}/SetBiPotCurrentRange` | `SetBiPotCurrentRangeAsync` |  | ✓ |
-| POST | `/Instrument/{serial}/SetBiPotMode` | `SetBiPotModeAsync` |  | ✓ |
-| POST | `/Instrument/{serial}/SetBiPotPotential` | `SetBiPotPotentialAsync` |  | ✓ |
+| POST | `/Instrument/{serial}/SetCurrentRange` | `SetCurrentRangeAsync` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetPotentialRange` | `SetPotentialRangeAsync` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetCurrent` | `SetCurrentAsync` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetPotential` | `SetPotentialAsync` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetBiPotState` | `SetBiPotStateAsync` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetBiPotCurrentRange` | `SetBiPotCurrentRangeAsync` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetBiPotMode` | `SetBiPotModeAsync` |  | 2.4.0 |
+| POST | `/Instrument/{serial}/SetBiPotPotential` | `SetBiPotPotentialAsync` |  | 2.4.0 |
 
 ### Measurements
 
 Path: /Measurements
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
-| GET | `/Measurements` | `Get` (list) |  | ✓ |
-| GET | `/Measurements/{id:guid}` | `Get` (single) |  | ✓ |
+| GET | `/Measurements` | `Get` (list) |  | 2.4.0 |
+| GET | `/Measurements/{id:guid}` | `Get` (single) |  | 2.4.0 |
 | POST | `/Measurements/Upload/Start` | `StartMeasurementUpload` | ✓ | n/a |
 | POST | `/Measurements/{measurementId:guid}/Upload/{dataValuesId:guid}` | `UploadDataValuesStream` (raw body stream, no form binding) | ✓ | n/a |
 | POST | `/Measurements/{measurementId:guid}/Upload/Finish` | `FinishMeasurementUpload` | ✓ | n/a |
 | POST | `/Measurements/{measurementId:guid}/Upload/Abort` | `AbortMeasurementUpload` | ✓ | n/a |
-| DELETE | `/Measurements/{measurementId:guid}/Delete` | `DeleteMeasurement` |  | ✓ |
-| DELETE | `/Measurements/BatchDelete` | `DeleteMultipleMeasurements` (JSON body of GUIDs) |  | ✓ |
+| DELETE | `/Measurements/{measurementId:guid}/Delete` | `DeleteMeasurement` |  | 2.4.0 |
+| DELETE | `/Measurements/BatchDelete` | `DeleteMultipleMeasurements` (JSON body of GUIDs) |  | 2.4.0 |
 
 ### Methods
 
 Path: `/Methods`
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
 | GET | `/Methods` | `Get` (list) |  | not planned |
 | GET | `/Methods/{id}` | `Get` (single) |  | not planned |
@@ -186,7 +193,7 @@ Path: `/Methods`
 
 Path: /Update
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
 | POST | `/Update/ApplyUpdatePackage` | `ApplyUpdatePackage` (`IFormFile`, 2 GB body limit, 10 min timeout) | ✓ | n/a |
 
@@ -194,16 +201,16 @@ Path: /Update
 
 Path: `/Users`
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
-| GET | `/Users` | `Get` |  | ✓ |
-| DELETE | `/Users/{userId}` | `Delete` |  | ✓ |
+| GET | `/Users` | `Get` |  | 2.4.0 |
+| DELETE | `/Users/{userId}` | `Delete` |  | 2.4.0 |
 
 ### Workflows
 
 Path: /Workflows
 
-| Method | Path | Action | Internal | Python |
+| Method | Path | Action | Internal | PyPalmSens |
 |---|---|---|---|---|
 | POST | `/Workflows/Start` | `StartWorkflows` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |
 | POST | `/Workflows/{serial}/Abort` | `AbortWorkflow` |  | later ([#549](https://github.com/PalmSens/palmsens-sdk/issues/549)) |

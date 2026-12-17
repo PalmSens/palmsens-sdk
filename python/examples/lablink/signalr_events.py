@@ -1,12 +1,13 @@
 import asyncio
-import os
 
 from signalrcore.aio.aio_hub_connection_builder import AIOHubConnectionBuilder
 
 import pypalmsens as ps
 from pypalmsens import lablink
 
-BASE_URL = os.environ.get('LABLINK_URL', 'http://127.0.0.1:5000')
+URL = 'http://192.168.0.123'
+USERNAME = 'test'
+PASSWORD = 'test'
 
 EVENTS = (
     'ReceiveMeasurementStarted',
@@ -30,8 +31,8 @@ def make_handler(name: str):
 
 
 async def main() -> None:
-    instance = lablink.Instance(BASE_URL)
-    session = await instance.login('test', 'test')
+    instance = lablink.Instance(URL)
+    session = await instance.login(USERNAME, PASSWORD)
     instrument, *_ = await session.list_instruments()
 
     url = instrument.get_signalr_url()
@@ -51,7 +52,7 @@ async def main() -> None:
         current_range={'min': '100nA', 'max': '100uA'},
     )
 
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=method)
         measurement = await job
 

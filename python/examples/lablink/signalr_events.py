@@ -5,7 +5,7 @@ from signalrcore.aio.aio_hub_connection_builder import AIOHubConnectionBuilder
 import pypalmsens as ps
 from pypalmsens import lablink
 
-URL = 'http://192.168.0.123'  # or 'http://lablink.local'
+URL = 'http://192.168.0.123'
 USERNAME = 'test'
 PASSWORD = 'test'
 

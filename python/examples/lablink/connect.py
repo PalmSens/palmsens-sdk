@@ -2,7 +2,7 @@ import asyncio
 
 from pypalmsens import lablink
 
-URL = 'http://192.168.0.123'  # or 'http://lablink.local'
+URL = 'http://192.168.0.123'
 USERNAME = 'test'
 PASSWORD = 'test'
 
@@ -19,16 +19,26 @@ async def main() -> None:
     session = await instance.login(USERNAME, PASSWORD)
 
     instruments = await session.list_instruments()
-    print(f'{len(instruments)} instrument(s) attached')
+    print(f'\n{len(instruments)} instrument(s) attached\n')
+
     for instrument in instruments:
-        # instrument.info is the raw hub record, filled by list_instruments().
         info = instrument.info
+
+        # None while the instrument is free
         owner = info.get('ClaimOwnerUsername')
-        claimed = f'claimed by {owner}' if info.get('IsClaimed') else 'free'
+        status = f'claimed by {owner}' if owner else 'free'
+
         print(
-            f'{instrument.serial_number}  {info.get("Model")}  '
-            f'{info.get("DefaultInstrumentName")}  {claimed}'
+            f'{instrument.serial_number}  {info["Model"]}  '
+            f'{info["DefaultInstrumentName"]}  {status}'
         )
+
+        state = await instrument.get_state()
+        current = state['measuredCurrent']
+        current_range = state['measuredCurrentRange']
+        potential = state['measuredPotential']
+
+        print(f'    I = {current:.4g} A ({current_range} range), E = {potential:.4g} V')
 
 
 if __name__ == '__main__':

@@ -21,7 +21,7 @@ async def main() -> None:
 
     instrument, *_ = await session.list_instruments()
 
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=METHOD)
 
         await asyncio.sleep(2)

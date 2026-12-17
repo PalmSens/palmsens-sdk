@@ -9,7 +9,7 @@ An active [InstrumentClaim][pypalmsens.lablink.InstrumentClaim] locks the instru
 You can use the claim as a context manager. The instrument is released when the block exits, even if it raises an exception:
 
 ```python
-async with await instrument.claim() as claim:
+async with instrument.claim() as claim:
     await claim.set_current_range('1 mA')
     job = await claim.start_measurement(method=method)
     measurement = await job  # claim released here

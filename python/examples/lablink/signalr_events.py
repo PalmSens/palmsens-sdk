@@ -52,7 +52,7 @@ async def main() -> None:
         current_range={'min': '100nA', 'max': '100uA'},
     )
 
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=method)
         measurement = await job
 

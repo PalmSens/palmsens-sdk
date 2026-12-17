@@ -35,7 +35,7 @@ async def main() -> None:
 
     # Start a new measurement
     instrument, *_ = await session.list_instruments()
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=METHOD)
         measurement = await job
 

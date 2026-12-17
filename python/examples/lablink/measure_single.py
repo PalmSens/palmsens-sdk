@@ -22,7 +22,7 @@ async def main() -> None:
     instrument, *_ = await session.list_instruments()
 
     # A claim reserves the instrument for this session
-    async with await instrument.claim() as claim:
+    async with instrument.claim() as claim:
         job = await claim.start_measurement(method=METHOD)
 
         # Await the job to wait for the result

@@ -16,7 +16,7 @@ Claims are held until released. Use `async with` so the claim is released even i
 instruments = await session.list_instruments()
 instrument, *_ = instruments
 
-async with await instrument.claim() as claim:
+async with instrument.claim() as claim:
     job = await claim.start_measurement(method=method)
     measurement = await job
     # claim released here

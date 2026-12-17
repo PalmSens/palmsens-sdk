@@ -2,3 +2,4 @@
 graft src/pypalmsens/_libpalmsens/
 graft src/pypalmsens/templates/
 graft src/pypalmsens/lablink/certs/
+graft src/pypalmsens/.agents/

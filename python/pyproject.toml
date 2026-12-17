@@ -83,6 +83,15 @@ docs = [
 [tool.setuptools]
 package-dir = {"" = "src"}
 
+# Agent skills ship inside the package
+# so users can install them with `uvx library-skills`.
+[tool.setuptools.package-data]
+pypalmsens = [
+    ".agents/skills/*/SKILL.md",
+    ".agents/skills/*/references/*.md",
+    ".agents/skills/*/scripts/*.py",
+]
+
 [tool.coverage.run]
 branch = true
 source = ["pypalmsens"]

@@ -7,22 +7,22 @@ TIMEOUT = 10
 
 async def main() -> None:
     devices = await lablink.discover(timeout=TIMEOUT)
-
     print(f'found {len(devices)} Lablink device(s)')
+
+    # The keys come straight from the Lablink's mDNS TXT record.
     for device in devices:
-        name = device.get('name', device.get('server', '?'))
-        print(f'{name} ({device.get("serial", "?")}, Lablink {device.get("version", "?")})')
-        print(f'    server:    {device.get("server")}')
-        print(f'    addresses: {", ".join(device.get("addresses", []))}')
+        print(f'{device["name"]} ({device["serial"]}, Lablink {device["version"]})')
+        print(f'    server:    {device["server"]}')
+        print(f'    addresses: {", ".join(device["addresses"])}')
 
     if not devices:
-        print('Discovery uses mDNS, so a hub has to be on this subnet.')
-        print('A hub in Wi-Fi hotspot mode is not advertised at all:')
-        print('address it directly at http://192.168.77.1.')
+        print('Discovery is mDNS. Make sure the hub has is on this subnet.')
+        print('A hub in Wi-Fi hotspot mode is only reachable at http://192.168.77.1.')
         return
 
-    # An Instance is built from one of the discovered addresses.
-    instance = lablink.Instance(f'http://{devices[0]["addresses"][0]}')
+    # Built instance from one of the discovered addresses
+    address = devices[0]['addresses'][0]
+    instance = lablink.Instance(f'http://{address}')
     print(await instance.get_info())
 
 

@@ -1,6 +1,6 @@
 [project]
 site_name = "PyPalmSens"
-site_url = "https://dev.palmsens.com"
+site_url = "https://dev.palmsens.com/python/latest/_attachments/"
 site_description = "PyPalmSens: a Python library for automating electrochemistry with PalmSens instruments"
 repo_url = "https://github.com/palmsens/palmsens-sdk"
 repo_name = "GitHub"
@@ -234,7 +234,6 @@ custom_fences = [
 
 [project.plugins.llmstxt]
 # https://zensical.org/docs/compatibility/mkdocs/plugins/#llmstxt
-base_url = "https://dev.palmsens.com/python/latest/_attachments/"
 full_output = "llms-full.txt"
 markdown_description = """
 PyPalmSens drives PalmSens potentiostats and galvanostats (EmStat, PalmSens, Sensit, Nexus) \

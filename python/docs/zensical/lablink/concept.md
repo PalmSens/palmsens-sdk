@@ -137,7 +137,15 @@ claim = await instrument.claim()
 await claim.release()
 ```
 
-For fire-and-forget work, `await instrument.claim(auto_release=True)` releases the claim server-side when the measurement ends. If you pass `auto_release=True`, don't also release the claim yourself.
+For fire-and-forget measurements, `await instrument.claim(auto_release=True)` releases the claim server-side when the measurement ends. If you pass `auto_release=True`, don't also release the claim yourself.
+
+If you forget to release a claim, the instrument stays claimed even after your client exits. Release it from a new session:
+
+```python
+await instrument.claim().release()
+```
+
+`instrument.claim()` only builds the handle, so awaiting `release()` frees the existing claim without claiming again. Any user can also release any claim from the dashboard.
 
 ## Batches
 

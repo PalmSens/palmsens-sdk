@@ -173,6 +173,25 @@ You can [pause][pypalmsens.lablink.MeasurementJob.pause], [resume][pypalmsens.la
 
 To measure on several instruments at once, use [Session.start_measurement][pypalmsens.lablink.Session.start_measurement] with a list of claims. It returns one [MeasurementJob][pypalmsens.lablink.MeasurementJob] per instrument.
 
+### Fire-and-forget
+
+You do not need to stay connected while a measurement runs. If you claim with `auto_release=True` you can start the measurement and can close the client. The Lablink will finish the run, save the result and release the claim when the measurement ends.
+
+```pycon
+>>> claim = await instrument.claim(auto_release=True)
+>>> job = await claim.start_measurement(method=method)
+>>> job.guid
+'8edcad19-9056-4adf-9761-e4990e6a5be6'
+>>> exit()
+
+```
+
+Make sure to keep the job's GUID. It uniquely identifies the stored result, so you can fetch it later when it is done using [Session.get_measurement_data][pypalmsens.lablink.Session.get_measurement_data].
+
+You can also follow the run while it is still going if you connect from a different script using [Instrument.get_active_measurement][pypalmsens.lablink.Instrument.get_active_measurement]: it will have the same GUID.
+
+Note that `await job` only waits in the session that started the measurement. Without `auto_release=True` the instrument stays claimed until you release it. See [disconnecting during a measurement](./concept.md#disconnecting-during-a-measurement).
+
 ## Previous measurements
 
 A session can also look up measurements that were recorded before. Every measurement run through Lablink is stored on the hub, including measurements started by other users. Use [list_measurements][pypalmsens.lablink.Session.list_measurements] to get a list of [Measurement][pypalmsens.lablink.Measurement] objects:

@@ -69,6 +69,10 @@ class Signal:
 
 
 # One entry per signal type, keyed by the `DataValueTypeVariant` wire name.
+#
+# Unit conventions for data columns
+# (see DataValueTypeVariantExtensions.GetAssociatedUnit):
+#   potentials are V, currents are µA, charge is µC, time is s.
 _SIGNALS: dict[str, Signal] = {
     # ranges
     'CurrentRange': Signal(
@@ -131,7 +135,7 @@ _SIGNALS: dict[str, Signal] = {
         var_name='applied_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'applied current at WE1',
             'comment': 'galvanostatic; not available with multiple WEs',
         },
@@ -140,7 +144,7 @@ _SIGNALS: dict[str, Signal] = {
         var_name='measured_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'measured current at WE1',
             'ancillary_variables': 'current_range current_reading_flag timing_flag',
             'comment': 'for SWV/DPV this is the difference current',
@@ -150,7 +154,7 @@ _SIGNALS: dict[str, Signal] = {
         var_name='forward_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'forward-pulse current at WE1',
             'ancillary_variables': 'forward_current_reading_flag timing_flag',
         },
@@ -159,7 +163,7 @@ _SIGNALS: dict[str, Signal] = {
         var_name='reverse_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'reverse-pulse current at WE1',
             'ancillary_variables': 'reverse_current_reading_flag timing_flag',
         },
@@ -175,7 +179,7 @@ _SIGNALS: dict[str, Signal] = {
     ),
     # WE2 (bipot)
     'AppliedWE2Potential': Signal(
-        var_name='applied_w_e2_potential',
+        var_name='applied_we2_potential',
         codec='float64',
         attrs={
             'units': 'V',
@@ -184,38 +188,38 @@ _SIGNALS: dict[str, Signal] = {
         },
     ),
     'MeasuredWE2Current': Signal(
-        var_name='measured_w_e2_current',
+        var_name='measured_we2_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'measured current at WE2',
             'ancillary_variables': 'we2_current_range we2_current_reading_flag timing_flag',
             'comment': 'bipot electrode',
         },
     ),
     'ForwardWE2Current': Signal(
-        var_name='forward_w_e2_current',
+        var_name='forward_we2_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'forward-pulse current at WE2',
-            'ancillary_variables': 'forward_we2_current_reading_flag timing_flag',
+            'ancillary_variables': 'we2_current_range forward_we2_current_reading_flag timing_flag',
         },
     ),
     'ReverseWE2Current': Signal(
-        var_name='reverse_w_e2_current',
+        var_name='reverse_we2_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'reverse-pulse current at WE2',
-            'ancillary_variables': 'reverse_we2_current_reading_flag timing_flag',
+            'ancillary_variables': 'we2_current_range reverse_we2_current_reading_flag timing_flag',
         },
     ),
     'ACWE2Current': Signal(
         var_name='ac_we2_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'AC current at WE2',
             'comment': 'EIS, bipot',
         },
@@ -224,7 +228,7 @@ _SIGNALS: dict[str, Signal] = {
         var_name='dc_we2_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'DC current at WE2',
             'comment': 'EIS, bipot',
         },
@@ -271,25 +275,25 @@ _SIGNALS: dict[str, Signal] = {
         var_name='charge',
         codec='float64',
         attrs={
-            'units': 'C',
+            'units': 'µC',
             'long_name': 'charge',
-            'comment': 'charge passed during the current step or segment',
+            'comment': 'running total charge since the start of the measurement',
         },
     ),
     'AccumulatedCharge': Signal(
         var_name='accumulated_charge',
         codec='float64',
         attrs={
-            'units': 'C',
+            'units': 'µC',
             'long_name': 'accumulated charge',
-            'comment': 'since the start of the measurement',
+            'comment': 'charge of charge, plus charge already present when the current step started',
         },
     ),
     'ChargeCapacity': Signal(
         var_name='charge_capacity',
         codec='float64',
         attrs={
-            'units': 'C',
+            'units': 'µC',
             'long_name': 'charge capacity',
             'comment': 'of the current cycle',
         },
@@ -298,7 +302,7 @@ _SIGNALS: dict[str, Signal] = {
         var_name='discharge_capacity',
         codec='float64',
         attrs={
-            'units': 'C',
+            'units': 'µC',
             'long_name': 'discharge capacity',
             'comment': 'of the current cycle',
         },
@@ -325,7 +329,7 @@ _SIGNALS: dict[str, Signal] = {
         var_name='ac_current',
         codec='float64',
         attrs={
-            'units': 'A',
+            'units': 'µA',
             'long_name': 'AC excitation current',
             'comment': 'applied, RMS amplitude',
         },
@@ -422,7 +426,7 @@ _SIGNALS: dict[str, Signal] = {
     'dEdt': Signal(
         var_name='dedt',
         codec='float64',
-        attrs={'units': 'V/s', 'long_name': 'dE/dt'},
+        attrs={'units': 'mV/s', 'long_name': 'dE/dt'},
     ),
     # efficiencies
     'CoulombicEfficiency': Signal(
@@ -450,6 +454,8 @@ _SIGNALS: dict[str, Signal] = {
         },
     ),
     # custom
+    # units/long_name come from the data array's CustomUnit metadata
+    # (CustomUnitDto: unit, quantity, symbol), not from the variant name.
     'CustomUnit': Signal(
         var_name='custom_unit',
         codec='float64',

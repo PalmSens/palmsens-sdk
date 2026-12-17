@@ -2,6 +2,8 @@
 
 The following examples are also available in the [examples directory](https://github.com/palmsens/palmsens-sdk/tree/main/python/examples).
 
+For Lablink and RackMount instruments, see the [Lablink examples](lablink/examples.md).
+
 ## Load and save data
 
 This example shows how to load/save [methods][pypalmsens.load_method_file] and [measurements][pypalmsens.load_session_file], and how to [work with the the data](files.md).

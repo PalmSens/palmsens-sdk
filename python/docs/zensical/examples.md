@@ -6,7 +6,7 @@ For Lablink and RackMount instruments, see the [Lablink examples](lablink/exampl
 
 ## Load and save data
 
-This example shows how to load/save [methods][pypalmsens.load_method_file] and [measurements][pypalmsens.load_session_file], and how to [work with the the data](files.md).
+This example loads and saves [methods][pypalmsens.load_method_file] and [measurements][pypalmsens.load_session_file], prints the curves and peaks inside a session file, and converts a measurement to a pandas DataFrame. See [Working with Files](files.md).
 
 <!-- fmt: off -->
 ```python title="load_save_data.py"
@@ -22,7 +22,7 @@ This example shows how to load/save [methods][pypalmsens.load_method_file] and [
 
 ## Manual control
 
-This example shows how to [discover][pypalmsens.discover] devices, [establish a connection][pypalmsens.connect] and control an instrument manually using the [instrument manager][pypalmsens.InstrumentManager].
+[Discover][pypalmsens.discover] a device, [connect][pypalmsens.connect] to it and control through the [instrument manager][pypalmsens.InstrumentManager]: switch the cell on, set a potential and current range, read the current, switch the cell off.
 
 <!-- fmt: off -->
 ```python title="manual_control.py"
@@ -34,7 +34,7 @@ This example shows how to [discover][pypalmsens.discover] devices, [establish a 
 
 ## Manual control async
 
-This example shows how to [discover][pypalmsens.discover] devices, [establish a connection][pypalmsens.connect] and control an instrument manually using the [asynchronous instrument manager][pypalmsens.InstrumentManagerAsync].
+The same control sequence as above, using the [asynchronous instrument manager][pypalmsens.InstrumentManagerAsync].
 
 <!-- fmt: off -->
 ```python title="manual_control_async.py"
@@ -46,7 +46,7 @@ This example shows how to [discover][pypalmsens.discover] devices, [establish a 
 
 ## Measure CA
 
-This example shows how to set up and run a [chronoamperometry][pypalmsens.ChronoAmperometry] measurement.
+A [chronoamperometry][pypalmsens.ChronoAmperometry] measurement, printing every new data point through a [callback](measuring.md#callback).
 
 For more information, see [Methods](methods.md).
 
@@ -60,7 +60,7 @@ For more information, see [Methods](methods.md).
 
 ## Measure CA async
 
-This example shows how to set up and run a [chronoamperometry][pypalmsens.ChronoAmperometry] measurement using the asynchronous instrument manager.
+The same [chronoamperometry][pypalmsens.ChronoAmperometry] measurement through the asynchronous instrument manager.
 
 For more information, see [Methods](methods.md).
 
@@ -74,7 +74,7 @@ For more information, see [Methods](methods.md).
 
 ## Measure CV
 
-This example shows how to set up and run a [cyclic voltammetry][pypalmsens.CyclicVoltammetry] measurement.
+A [cyclic voltammetry][pypalmsens.CyclicVoltammetry] measurement over three scans, with explicit vertex potentials, scan rate and current ranges, printing every new data point through a [callback](measuring.md#callback).
 
 For more information, see [Methods](methods.md).
 
@@ -88,7 +88,7 @@ For more information, see [Methods](methods.md).
 
 ## Measure EIS
 
-This example shows how to set up and run a [EIS measurement][pypalmsens.ElectrochemicalImpedanceSpectroscopy].
+An [EIS measurement][pypalmsens.ElectrochemicalImpedanceSpectroscopy] with default settings, printing the data as it arrives through a [callback](measuring.md#callback).
 
 For more information, see [Methods](methods.md).
 
@@ -102,8 +102,8 @@ For more information, see [Methods](methods.md).
 
 ## Mixed Mode
 
-This example shows how to set up a [Mixed Mode][pypalmsens.MixedMode] measurement for a typicial charge / discharge cycle of a common Lithium battery.
-Note that the example has a reduced number of cycles and maximum run time.
+A [Mixed Mode][pypalmsens.MixedMode] charge / discharge cycle of a lithium battery: open circuit, galvanostatic charge, potentiometric hold, open circuit, galvanostatic discharge.
+The example runs a single cycle with reduced timeouts. The commented block at the top holds the parameters for a full 1000-cycle run.
 
 <!-- fmt: off -->
 ```python title="mixed_mode.py"
@@ -113,9 +113,9 @@ Note that the example has a reduced number of cycles and maximum run time.
 
 [:fontawesome-solid-download: mixed_mode.py](https://raw.githubusercontent.com/palmsens/palmsens-sdk/refs/heads/main/python/examples/mixed_mode.py){ .md-button .md-button--primary}
 
-## MethodSCRIPT sandbox
+## MethodSCRIPT
 
-This example shows how to set up and run a [MethodSCRIPT Sandbox measurement](measuring/#methodscripttm).
+A [MethodSCRIPT™](measuring.md#methodscripttm) script that reads the open circuit potential, then runs an ACV loop against it.
 
 For more information, see [pypalmsens.MethodScript][].
 
@@ -129,7 +129,7 @@ For more information, see [pypalmsens.MethodScript][].
 
 ## Status callback
 
-This example shows how to set up a callback to read out the [Status][pypalmsens.data.Status] (current/potential) and store the pretreatment data using the [idle status events](measuring/#idle-status-updates).
+An [idle status][pypalmsens.data.Status] callback on the asynchronous manager. It reports current and potential while the device is idle ([idle status updates](measuring.md#idle-status-updates)) and collects the points recorded during the pretreatment phases.
 
 <!-- fmt: off -->
 ```python title="measurement_status_callback.py"
@@ -141,7 +141,7 @@ This example shows how to set up a callback to read out the [Status][pypalmsens.
 
 ## Stream data to CSV
 
-This example shows how to set up and run a [chronoamperometry][pypalmsens.ChronoAmperometry] measurement and write the results to a CSV file in real-time using [callbacks][pypalmsens.data.CallbackData].
+A [chronoamperometry][pypalmsens.ChronoAmperometry] measurement that records every new data point to a CSV file while running using a [callback][pypalmsens.data.CallbackData].
 
 <!-- fmt: off -->
 ```python title="measurement_stream_to_csv.py"
@@ -153,7 +153,7 @@ This example shows how to set up and run a [chronoamperometry][pypalmsens.Chrono
 
 ## SWV versus OCP
 
-This example shows how to set up and run a [square wave voltammetry][pypalmsens.SquareWaveVoltammetry] measurement [versus OCP][pypalmsens.settings.VersusOCP].
+A [square wave voltammetry][pypalmsens.SquareWaveVoltammetry] measurement with its begin and end potentials referenced to the measured open circuit potential ([versus OCP][pypalmsens.settings.VersusOCP]). The OCP is printed as `measurement.ocp_value` after the run.
 
 <!-- fmt: off -->
 ```python title="measurement_SWV_vs_OCP.py"
@@ -165,7 +165,7 @@ This example shows how to set up and run a [square wave voltammetry][pypalmsens.
 
 ## Multiplexer
 
-This example shows how to [set up and control a multiplexer][pypalmsens.settings.Multiplexer] and run consecutive and alternating multiplexer measurments.
+How to [set up and control a multiplexer][pypalmsens.settings.Multiplexer]: initialise a `mux8r2`, configure and select channels, and set up a method. The example shows an _alternating_ [CA][pypalmsens.ChronoAmperometry] measurement between channels 1 and 2, then runs a _consecutive_ [SWV][pypalmsens.SquareWaveVoltammetry] measurement on channels 1, 2, 7 and 8.
 
 <!-- fmt: off -->
 ```python title="multiplexer.py"
@@ -177,7 +177,7 @@ This example shows how to [set up and control a multiplexer][pypalmsens.settings
 
 ## Abort measurement
 
-This example shows how to abort a running measurement based on various parameters. This uses callbacks to trigger the abort once a certain current is reached.
+This example aborts a running [chronoamperometry][pypalmsens.ChronoAmperometry] measurement from a callback, once the current passes a set threshold.
 
 This pattern is quite flexible. For the [CA][pypalmsens.ChronoAmperometry] example below, you can trigger the abort on additional data if you specify `record_auxiliary_input=True` or `record_we_potential=True` in the method. Note that in this case the callback gets called twice: once for current (y) vs time (x) and once for auxiliary (y) vs time (x). Inspect the [DataArray][pypalmsens.data.DataArray] class available via [CallbackData.y_array][pypalmsens.data.CallbackData.y_array] to distinguish the two.
 
@@ -194,9 +194,8 @@ See the callback classes for an overview of which data are available: [pypalmsen
 
 ## Multichannel measurement   { #multichannel_basic }
 
-This example shows how to [manage a pool of of instruments](measuring/#multichannel-measurements) and run a [chronoamperometry][pypalmsens.ChronoAmperometry] measurement on all channels simultaneously.
-
-Every channel gets its own [callback](measuring/#callback), using [functools.partial][] to attach some metadata (the channel number) to your callback. Note that the callbacks are completely optional.
+A [chronoamperometry][pypalmsens.ChronoAmperometry] measurement on every discovered instrument in parallel using an [instrument pool](measuring.md#multichannel-measurements).
+Each channel gets its own [callback](measuring.md#callback), with [functools.partial][] attaching the channel number to it.
 
 <!-- fmt: off -->
 ```python title="multichannel_measurement.py"
@@ -208,7 +207,7 @@ Every channel gets its own [callback](measuring/#callback), using [functools.par
 
 ## Multichannel CSV writer  { #multichannel_csv_writer }
 
-This example shows how to connect to a set up a [manage a pool of of instruments](measuring/#multichannel-measurements) using [pypalmsens.InstrumentPoolAsync][], and use a custom callback to automatically store data to a csv file in parallel.
+A measurement on every channel in parallel using [pypalmsens.InstrumentPoolAsync][] and `pool.submit`. Each channel writes its data to its own CSV file as the points arrive.
 
 <!-- fmt: off -->
 ```python title="multichannel_csv_callback.py"
@@ -220,7 +219,7 @@ This example shows how to connect to a set up a [manage a pool of of instruments
 
 ## Multichannel custom loop  { #multichannel_custom_loop }
 
-This example shows how to run and set up a sequence of measurements on a [collection of channels](measuring.md#multichannel-measurements) simultaneously.
+A sequence of [chronoamperometry][pypalmsens.ChronoAmperometry] measurements at increasing potentials, run on every channel in parallel using [pypalmsens.InstrumentPoolAsync][] and `pool.submit`. Each channel's measurements are saved to a `.pssession` file afterwards.
 
 <!-- fmt: off -->
 ```python title="multichannel_custom_loop.py"
@@ -236,7 +235,7 @@ On multichannel devices that support it, hardware sync can be used to [synchroni
 When synchronization is enabled the follower device will wait until the main channel enables synchronisation.
 After that, the follower and main will synchronize their measurement loop start and iterations.
 
-This example shows how to connect to a [pool of instruments][pypalmsens.InstrumentPoolAsync] and run a [chronopotentiometry][pypalmsens.ChronoPotentiometry] measurement on all channels simultaneously using hardware synchronization.
+This example connects to a [pool of instruments][pypalmsens.InstrumentPoolAsync] and runs a [chronoamperometry][pypalmsens.ChronoAmperometry] measurement on all channels simultaneously using hardware synchronization.
 
 For hardware synchronization, you set [`use_hardware_sync = True`][pypalmsens.settings.General.use_hardware_sync] on the method.
 If you use MethodSCRIPT, use `set_channel_sync 1` in your script. PyPalmSens checks for this string to check if it is necessary to set up the main/follower channels.

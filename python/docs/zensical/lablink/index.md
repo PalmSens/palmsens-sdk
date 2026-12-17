@@ -175,7 +175,7 @@ To measure on several instruments at once, use [Session.start_measurement][pypal
 
 ### Fire-and-forget
 
-You do not need to stay connected while a measurement runs. If you claim with `auto_release=True` you can start the measurement and can close the client. The Lablink will finish the run, save the result and release the claim when the measurement ends.
+You do not need to stay connected while a measurement runs. If you claim with `auto_release=True`, you can start the measurement and close the client. The hub will finish the run, save the result and release the claim when the measurement ends.
 
 ```pycon
 >>> claim = await instrument.claim(auto_release=True)

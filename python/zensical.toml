@@ -177,6 +177,7 @@ logo = "assets/header_icon_white.svg"
 favicon = "assets/favicon.ico"
 
 features = [
+    "content.action.copy",
     "content.code.annotate",
     "content.code.copy",
     "content.footnote.tooltips",
@@ -231,7 +232,48 @@ custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]
 
-[project.plugins.blog]
+[project.plugins.llmstxt]
+# https://zensical.org/docs/compatibility/mkdocs/plugins/#llmstxt
+base_url = "https://dev.palmsens.com/python/latest/_attachments/"
+full_output = "llms-full.txt"
+markdown_description = """
+PyPalmSens drives PalmSens potentiostats and galvanostats (EmStat, PalmSens, Sensit, Nexus) \
+from Python. Instruments come from `discover()` and run pydantic method models such as \
+`CyclicVoltammetry` or `ElectrochemicalImpedanceSpectroscopy`, one-shot via `measure()` or \
+interactively through `connect()`, with `InstrumentPool` for several channels at once. \
+Results arrive as `Measurement` objects whose `dataset` converts to a pandas DataFrame, and \
+`.pssession` files can be analysed with no device attached. The `pypalmsens.lablink` \
+module (the `lablink` extra) drives Lablink hubs and the 16-channel RackMount 16CH.\
+"""
+
+[project.plugins.llmstxt.sections]
+"Getting started" = [
+  "index.md",
+  "installation.md",
+  "examples.md",
+]
+"Guides" = [
+  "measuring.md",
+  "methods.md",
+  "data.md",
+  "files.md",
+  "events.md",
+  "filesystem.md",
+  "comm_protocol.md",
+  "gpio.md",
+  "circuit_fitting.md",
+  "lablink/index.md",
+  "lablink/concept.md",
+  "lablink/events.md",
+  "lablink/rackmount.md",
+  "lablink/data.md",
+  "lablink/status.md",
+  "lablink/examples.md",
+]
+"Reference" = [
+  "reference/*.md",
+  "lablink/reference/*.md",
+]
 
 [project.plugins.mkdocstrings.handlers.python]
 # https://mkdocstrings.github.io/usage/

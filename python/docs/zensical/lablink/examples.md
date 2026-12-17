@@ -6,7 +6,7 @@ Each script is self-contained: set `URL`, `USERNAME` and `PASSWORD` at the top t
 
 ## Discover instances
 
-[discover][pypalmsens.lablink.discover] browses the network for Lablink hubs over mDNS and returns one dictionary of properties per device. The hub has to be on the same subnet as this host; a hub in Wi-Fi hotspot mode is not advertised and must be addressed directly at `http://192.168.77.1`.
+[discover][pypalmsens.lablink.discover] browses the network for Lablink hubs over mDNS and returns one dictionary of properties per device. The hub has to be on the same subnet as this host.
 
 <!-- fmt: off -->
 ```python title="discover.py"
@@ -30,7 +30,7 @@ Create an [Instance][pypalmsens.lablink.Instance] from a known address, read its
 
 ## Measure one instrument
 
-Claim a single instrument, run a short chronoamperometry, and fetch the stored result. The claim is released when the `async with` block ends. This is the [Lablink introduction](./index.md) as a runnable script.
+Claim a single instrument, run a short CA measurement, and fetch the stored result. The claim is released when the `async with` block ends. This is the [Lablink introduction](./index.md) as a runnable script.
 
 <!-- fmt: off -->
 ```python title="measure_single.py"
@@ -42,7 +42,7 @@ Claim a single instrument, run a short chronoamperometry, and fetch the stored r
 
 ## Measure multiple instruments
 
-Claim a list of instruments in one call and start the same method on all of them. Awaiting the jobs waits for every channel and keeps failures per instrument, so a channel that refuses the method does not abort the others. See [RackMount 16CH](./rackmount.md).
+Claim a list of instruments and start a CA measurement on all of them. Awaiting the jobs waits for every channel and keeps failures per instrument, so a channel that refuses the method does not abort the others.
 
 <!-- fmt: off -->
 ```python title="measure_multi.py"
@@ -54,7 +54,7 @@ Claim a list of instruments in one call and start the same method on all of them
 
 ## Pause, resume, abort
 
-Keep the [MeasurementJob][pypalmsens.lablink.MeasurementJob] returned by `start_measurement` and interrupt the measurement with [pause][pypalmsens.lablink.MeasurementJob.pause], [resume][pypalmsens.lablink.MeasurementJob.resume] and [abort][pypalmsens.lablink.MeasurementJob.abort]. Aborting does not discard the run: the hub stores everything recorded so far, and the job's GUID still resolves to it.
+Start a [MeasurementJob][pypalmsens.lablink.MeasurementJob] and interrupt the measurement with [pause][pypalmsens.lablink.MeasurementJob.pause], [resume][pypalmsens.lablink.MeasurementJob.resume] and [abort][pypalmsens.lablink.MeasurementJob.abort]. Aborting does not discard the run. Use the job's GUID to recover the data.
 
 <!-- fmt: off -->
 ```python title="control.py"

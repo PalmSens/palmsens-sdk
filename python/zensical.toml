@@ -5,7 +5,7 @@ site_description = "PyPalmSens: a Python library for automating electrochemistry
 repo_url = "https://github.com/palmsens/palmsens-sdk"
 repo_name = "GitHub"
 docs_dir = "docs/zensical"
-copyright = "&copy; 2026 PalmSens BV"
+copyright = "&copy; 2027 PalmSens BV"
 
 nav = [
   { "Getting Started" = [{ "Getting Started" = [
@@ -235,13 +235,7 @@ custom_fences = [
 # https://zensical.org/docs/compatibility/mkdocs/plugins/#llmstxt
 full_output = "llms-full.txt"
 markdown_description = """
-PyPalmSens drives PalmSens potentiostats and galvanostats (EmStat, PalmSens, Sensit, Nexus) \
-from Python. Instruments come from `discover()` and run pydantic method models such as \
-`CyclicVoltammetry` or `ElectrochemicalImpedanceSpectroscopy`, one-shot via `measure()` or \
-interactively through `connect()`, with `InstrumentPool` for several channels at once. \
-Results arrive as `Measurement` objects whose `dataset` converts to a pandas DataFrame, and \
-`.pssession` files can be analysed with no device attached. The `pypalmsens.lablink` \
-module (the `lablink` extra) drives Lablink hubs and the 16-channel RackMount 16CH.\
+PyPalmSens is a Python toolkit for easily automating electrochemistry experiments using your PalmSens instruments. It offers an intuitive Python API, making it simple to integrate into your existing workflows.
 """
 
 [project.plugins.llmstxt.sections]
@@ -249,6 +243,7 @@ module (the `lablink` extra) drives Lablink hubs and the 16-channel RackMount 16
   "index.md",
   "installation.md",
   "examples.md",
+  "ai.md",
 ]
 "Guides" = [
   "measuring.md",

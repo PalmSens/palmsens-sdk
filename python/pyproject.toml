@@ -19,7 +19,7 @@ keywords = [
     "potentiometry",
     "impedance-spectroscopy",
 ]
-license = "LicenseRef-Modified-BSD-3-Clause-PalmSens"
+license = "LicenseRef-BSD-3-Clause-PalmSens"
 license-files = ["LICENSE"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

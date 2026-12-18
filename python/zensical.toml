@@ -235,26 +235,33 @@ custom_fences = [
 # https://zensical.org/docs/compatibility/mkdocs/plugins/#llmstxt
 full_output = "llms-full.txt"
 markdown_description = """
-PyPalmSens is a Python toolkit for easily automating electrochemistry experiments using your PalmSens instruments. It offers an intuitive Python API, making it simple to integrate into your existing workflows.
+PyPalmSens is the Python SDK for PalmSens potentiostats and the Lablink Hub. \
+It covers discovering instruments, configuring and running electrochemical methods \
+(voltammetry, amperometry, impedance, coulometry), manual cell control, and analysing \
+the recorded data. Importing it requires the .NET runtime; pandas and matplotlib are \
+optional. The package bundles two agent skills, pypalmsens and pypalmsens-lablink.
 """
 
 [project.plugins.llmstxt.sections]
 "Getting started" = [
   "index.md",
-  "installation.md",
-  "examples.md",
-  "ai.md",
-]
-"Guides" = [
-  "measuring.md",
-  "methods.md",
-  "data.md",
-  "files.md",
+  { "installation.md" = "Platform drivers, .NET runtime, serial-port permissions, compatibility" },
+  { "data.md" = "Dataset and Curve views, peaks, baselines, circuit fitting" },
+  { "files.md" = "Loading and saving data and method files" },
+  { "measuring.md" = "Connecting, InstrumentPool, multichannel and hardware sync, connection issues" },
+  { "methods.md" = "Technique classes, parameter names and ranges, capability checks" },
   "events.md",
   "filesystem.md",
   "comm_protocol.md",
   "gpio.md",
   "circuit_fitting.md",
+  "examples.md",
+  { "ai.md" = "Installing the bundled agent skills" },
+]
+"Reference" = [
+  "reference/*.md",
+]
+"Lablink" = [
   "lablink/index.md",
   "lablink/concept.md",
   "lablink/events.md",
@@ -263,8 +270,7 @@ PyPalmSens is a Python toolkit for easily automating electrochemistry experiment
   "lablink/status.md",
   "lablink/examples.md",
 ]
-"Reference" = [
-  "reference/*.md",
+"Lablink reference" = [
   "lablink/reference/*.md",
 ]
 

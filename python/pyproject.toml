@@ -75,7 +75,7 @@ publishing = [
 ]
 
 docs = [
-    "zensical >= 0.0.59",
+    "zensical >= 0.0.70",
     "mkdocstrings >= 1.0.6",
     "mkdocstrings-python >= 2.0.8",
 ]

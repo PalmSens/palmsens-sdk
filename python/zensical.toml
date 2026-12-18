@@ -1,11 +1,11 @@
 [project]
 site_name = "PyPalmSens"
-site_url = "https://dev.palmsens.com"
+site_url = "https://dev.palmsens.com/python/latest/_attachments/"
 site_description = "PyPalmSens: a Python library for automating electrochemistry with PalmSens instruments"
 repo_url = "https://github.com/palmsens/palmsens-sdk"
 repo_name = "GitHub"
 docs_dir = "docs/zensical"
-copyright = "&copy; 2026 PalmSens BV"
+copyright = "&copy; 2027 PalmSens BV"
 
 nav = [
   { "Getting Started" = [{ "Getting Started" = [
@@ -178,6 +178,7 @@ logo = "assets/header_icon_white.svg"
 favicon = "assets/favicon.ico"
 
 features = [
+    "content.action.copy",
     "content.code.annotate",
     "content.code.copy",
     "content.footnote.tooltips",
@@ -230,7 +231,48 @@ custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]
 
-[project.plugins.blog]
+[project.plugins.llmstxt]
+# https://zensical.org/docs/compatibility/mkdocs/plugins/#llmstxt
+full_output = "llms-full.txt"
+markdown_description = """
+PyPalmSens is the Python SDK for PalmSens potentiostats and the Lablink Hub. \
+It covers discovering instruments, configuring and running electrochemical methods \
+(voltammetry, amperometry, impedance, coulometry), manual cell control, and analysing \
+the recorded data. Importing it requires the .NET runtime; pandas and matplotlib are \
+optional. The package bundles two agent skills, pypalmsens and pypalmsens-lablink.
+"""
+
+[project.plugins.llmstxt.sections]
+"Getting started" = [
+  "index.md",
+  { "installation.md" = "Platform drivers, .NET runtime, serial-port permissions, compatibility" },
+  { "data.md" = "Dataset and Curve views, peaks, baselines, circuit fitting" },
+  { "files.md" = "Loading and saving data and method files" },
+  { "measuring.md" = "Connecting, InstrumentPool, multichannel and hardware sync, connection issues" },
+  { "methods.md" = "Technique classes, parameter names and ranges, capability checks" },
+  "events.md",
+  "filesystem.md",
+  "comm_protocol.md",
+  "gpio.md",
+  "circuit_fitting.md",
+  "examples.md",
+  { "ai.md" = "Installing the bundled agent skills" },
+]
+"Reference" = [
+  "reference/*.md",
+]
+"Lablink" = [
+  "lablink/index.md",
+  "lablink/concept.md",
+  "lablink/events.md",
+  "lablink/rackmount.md",
+  "lablink/data.md",
+  "lablink/status.md",
+  "lablink/examples.md",
+]
+"Lablink reference" = [
+  "lablink/reference/*.md",
+]
 
 [project.plugins.mkdocstrings.handlers.python]
 # https://mkdocstrings.github.io/usage/

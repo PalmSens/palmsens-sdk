@@ -3,13 +3,16 @@ name: pypalmsens
 description: Automate electrochemistry experiments with PalmSens instruments using the pypalmsens Python SDK - discover and connect EmStat, PalmSens, Sensit and Nexus devices, build measurement methods (cyclic voltammetry, DPV, SWV, chronoamperometry, EIS, OCP, chronocoulometry, MethodSCRIPT), run measurements with real-time callbacks, control the cell manually, run multichannel experiments with instrument pools, and load, analyze or save .pssession and .psmethod files including peak detection and equivalent-circuit fitting. Use when code imports pypalmsens, or when the user mentions PalmSens, EmStat, Sensit, Nexus, a potentiostat or galvanostat, voltammetry, amperometry, potentiometry, impedance spectroscopy, or .pssession/.psmethod data.
 compatibility: "Python 3.11+ and a .NET Runtime 10.0+ on the machine (pip install pypalmsens). USB instruments need vendor drivers on Windows and, on Linux/macOS, the FTDI D2XX library plus serial-port permissions. pandas and matplotlib are optional analysis extras the package does not declare. Lablink and RackMount need the lablink extra."
 license: BSD-3-Clause with a PalmSens device-use restriction. Full terms in LICENSE.
+metadata:
+  author: PalmSens
+  version: "2.4.0"
 ---
 
 # PyPalmSens
 
 PyPalmSens drives PalmSens potentiostats (EmStat, PalmSens, Sensit, Nexus and their multichannel variants) from Python: discover instruments, build a method, run it, stream data as it arrives, and analyze the saved results.
 
-Version 2.4.0 targets PalmSens core 5.13. Verify what is installed before relying on any API detail:
+Written against PalmSens .NET core 5.13. Verify what is installed before relying on any API detail:
 
 ```bash
 python -c "import pypalmsens as ps; print(ps.__version__, ps.__sdk_version__)"

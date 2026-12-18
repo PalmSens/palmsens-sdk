@@ -177,7 +177,7 @@ How to [set up and control a multiplexer][pypalmsens.settings.Multiplexer]: init
 
 ## Abort measurement
 
-This example aborts a running [chronoamperometry][pypalmsens.ChronoAmperometry] measurement from a callback, once the current passes a set threshold.
+This example aborts a running [chronoamperometry][pypalmsens.ChronoAmperometry] measurement from a callback, once the accumulated charge passes a predefined value.
 
 This pattern is quite flexible. For the [CA][pypalmsens.ChronoAmperometry] example below, you can trigger the abort on additional data if you specify `record_auxiliary_input=True` or `record_we_potential=True` in the method. Note that in this case the callback gets called twice: once for current (y) vs time (x) and once for auxiliary (y) vs time (x). Inspect the [DataArray][pypalmsens.data.DataArray] class available via [CallbackData.y_array][pypalmsens.data.CallbackData.y_array] to distinguish the two.
 

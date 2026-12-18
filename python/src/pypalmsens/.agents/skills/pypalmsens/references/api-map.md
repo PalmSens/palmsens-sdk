@@ -14,4 +14,4 @@ Authoritative list is the installed package: `sorted(pypalmsens.__all__)`. Signa
 | `ps.exceptions` | `CommProtocolError`, `FileSystemException`, `MethodIncompatibleError`. Parameter errors are pydantic `ValidationError`. |
 | `pypalmsens.lablink` | Network hub control — separate skill; needs the `lablink` extra. |
 
-Docs index: <https://dev.palmsens.com/python/latest/>
+Docs index: <https://dev.palmsens.com/python/latest/_attachments/>

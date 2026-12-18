@@ -37,6 +37,17 @@ PyPalmSens works on Windows, MacOS, and Linux (including ARM-based single-board 
 
 Since PyPalmSens is built on top of the [PalmSens .NET libraries](https://dev.palmsens.com/dotnet), you will need the .NET runtime installed. Please check the [installation instructions](installation.md) for platform-specific details.
 
+??? details "AI coding agents"
+
+    PyPalmSens ships official agent skills for your installed version. Install them from your project
+    directory:
+
+    ```bash
+    uvx library-skills
+    ```
+
+    See [Develop with AI](ai.md).
+
 
 ## Getting started
 

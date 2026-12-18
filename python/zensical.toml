@@ -21,6 +21,7 @@ nav = [
       "gpio.md",
       "circuit_fitting.md",
       "examples.md",
+      "ai.md",
       { "Source code ↗" = "https://github.com/palmsens/palmsens-sdk" },
       { "Issues ↗" = "https://github.com/palmsens/palmsens-sdk/issues" },
     ]},
@@ -211,8 +212,6 @@ primary = "custom"
 accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
-
-
 
 [project.markdown_extensions.abbr]
 [project.markdown_extensions.admonition]

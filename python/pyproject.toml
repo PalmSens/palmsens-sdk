@@ -189,3 +189,13 @@ replace = "version = \"{new_version}\""
 filename = "docs/antora.yml"
 search = "version: '{current_version}'"
 replace = "version: '{new_version}'"
+
+[[tool.bumpversion.files]]
+filename = "src/pypalmsens/.agents/skills/pypalmsens/SKILL.md"
+search = "version: \"{current_version}\""
+replace = "version: \"{new_version}\""
+
+[[tool.bumpversion.files]]
+filename = "src/pypalmsens/.agents/skills/pypalmsens-lablink/SKILL.md"
+search = "version: \"{current_version}\""
+replace = "version: \"{new_version}\""

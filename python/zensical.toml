@@ -233,7 +233,6 @@ custom_fences = [
 
 [project.plugins.llmstxt]
 # https://zensical.org/docs/compatibility/mkdocs/plugins/#llmstxt
-full_output = "llms-full.txt"
 markdown_description = """
 PyPalmSens is the Python SDK for PalmSens potentiostats and the Lablink Hub. \
 It covers discovering instruments, configuring and running electrochemical methods \

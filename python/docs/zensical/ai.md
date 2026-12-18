@@ -1,135 +1,71 @@
 # Develop with AI
 
-PyPalmSens includes official [agent skills](https://agentskills.io/specification), bundled with the Python
-package, with guidance for the version installed in your project. Your agent loads them automatically when
-it works on electrochemistry code, so it starts from correct API usage, platform requirements and safe
-measurement defaults instead of guessing.
+PyPalmSens includes two official [agent skills](https://agentskills.io/specification), bundled with the Python package:
 
-Two skills ship with the package:
+- `pypalmsens`: connecting, methods, callbacks, multichannel runs, and data analysis
+- `pypalmsens-lablink`: Lablink Hub and RackMount 16CH
 
-- `pypalmsens` — discovering and connecting, building methods, callbacks, multichannel runs, files and data
-  analysis, plus an environment preflight script.
-- `pypalmsens-lablink` — Lablink Hub and RackMount 16CH: claims, hub-run measurements, stored data, events.
-
-Parameter lists, peak detection options and circuit fitting stay in the docstrings and the documentation
-pages; the skills cover the parts an agent gets wrong without them.
-
-## Install the skills
-
-After installing PyPalmSens, run [Library Skills](https://library-skills.io/) from your project directory:
+After [inststalling PyPalmSens](./installation.md), run [Library Skills](https://library-skills.io/use/) from your project directory, and follow the interactive prompt:
 
 ```bash
-uvx library-skills        # or: npx library-skills
+uvx library-skills
 ```
 
-Select the skills and `.agents/skills` for Codex and most agents, or `.claude/skills` for Claude Code. You
-can select both. The installed skills are symlinks into your environment, so they always match the version
-of PyPalmSens you have installed.
+Your agent can then use the skill automatically when working on PyPalmSens code.
 
 ## Install without prompts
 
-For agents and scripts, select the skills without interactive prompts:
+For agents and scripts, install the skills without interactive prompts:
 
 ```bash
 uvx library-skills install --skill pypalmsens --yes
+uvx library-skills install --skill pypalmsens-lablink --yes
 ```
 
-Add `--claude` to also install into `.claude/skills` for Claude Code:
+For Claude Code, add `--claude` to install in `.claude/skills`:
 
 ```bash
 uvx library-skills install --skill pypalmsens --yes --claude
+uvx library-skills install --skill pypalmsens-lablink --yes --claude
 ```
 
-Include the Lablink skill as well when you use a hub:
+Use `--copy` if your system does not support symlinks (e.g. Windows).
 
-```bash
-uvx library-skills install --all --yes
-```
+## Check your environment
 
-To see what is available, or to verify that the links still point at the packaged copies after an upgrade:
-
-```bash
-uvx library-skills scan --json
-uvx library-skills --check
-```
-
-## Check your environment first
-
-Electrochemistry code fails on the environment before it fails on the API: the .NET runtime loads when you
-import `pypalmsens`, and instruments need drivers and serial-port permissions. Have your agent run the
-bundled preflight before writing device code:
+The .NET runtime loads on import, and instruments need drivers and port permissions. Have your agent run the preflight before writing device code:
 
 ```bash
 python .agents/skills/pypalmsens/scripts/preflight.py
 ```
 
-It reports the Python version, whether the .NET runtime loads, the installed package and SDK versions, which
-instruments are discoverable, and whether `pandas` and `matplotlib` are present. It prints hints for each
-problem, and exits non-zero when the package cannot be imported, so it also works as a setup gate in CI.
+It reports the Python version, whether the .NET runtime loads, the installed package and SDK versions, discoverable instruments, and whether `pandas` and `matplotlib` are present. It exits non-zero when `pypalmsens` cannot be imported.
 
-!!! tip
+On Linux, `ps.discover()` raises when the FTDI driver or device permissions are missing rather than returning an empty list. That is an environment problem, not "no instruments connected".
 
-    Ask for this explicitly at the start of a session: *"Run the pypalmsens preflight script and fix the
-    environment problems before writing any code."*
+## Work without a device
 
-## Develop without a device attached
+Most of an app does not need hardware in the loop.
 
-You do not need hardware in the loop to build most of an app.
+- Save and reload a `.psmethod` file to check method-generating code.
+- Load a `.pssession` file with `ps.load_session_file()` to develop analysis. The
+  [examples directory](https://github.com/palmsens/palmsens-sdk/tree/main/python/examples) has a demo session.
+- Keep instrument calls in one module so the rest is plain functions.
 
-- Validate and serialize a method instead of measuring it. Saving and reloading a `.psmethod` file works with
-  no instrument connected, which makes it a good check for code that generates methods.
-- Develop analysis against a real `.pssession` file: `ps.load_session_file()` needs no device. If you do not
-  have measurement data yet, use the demo session in the
-  [examples directory](https://github.com/palmsens/palmsens-sdk/tree/main/python/examples).
-- Keep instrument calls in one module and put conversion, analysis and reporting in plain functions, so the
-  testable half of the app never touches hardware.
+The examples directory also holds runnable scripts for single and multichannel measurements, streaming, aborting on a threshold, MethodSCRIPT, multiplexers and Lablink.
 
-!!! note
+## Before running a measurement
 
-    On Linux, `ps.discover()` raises when the FTDI driver or device permissions are missing rather than
-    returning an empty list. Treat that as an environment problem, not as "no instruments connected".
+A measurement applies real potentials and currents to a cell. Put the boundaries in your prompt:
 
-## Keep hardware work safe
+- the cell is safe for the requested parameters
+- keep test runs short, with a deliberate current range
+- use `with ps.connect(...) as manager:` and switch the cell off when controlling it manually
+- an abort on a threshold must stop, not retry
 
-A measurement applies real potentials and currents to a real cell, so make the boundaries explicit in your
-prompts:
+## Verify the result
 
-- Confirm the instrument is connected and the cell is safe for the parameters before running a measurement.
-- Keep test runs short — a few seconds of `run_time` and a deliberate current range.
-- Always use `with ps.connect(...) as manager:` so a crash still releases the instrument, and switch the cell
-  off when manually controlling it.
-- Abort on a threshold must terminate, not retry in a loop.
-- On a shared Lablink hub, confirm which channels are yours, never force-claim, and abort only jobs your own
-  client started.
-
-!!! tip
-
-    A useful review prompt: *"Review this code for anything that could energize a cell unexpectedly or leave
-    an instrument connected, using the pypalmsens skill."*
-
-## Upgrade your code after updating PyPalmSens
-
-After upgrading the package, let the skill review existing code against the installed version:
-
-```text
-Use the pypalmsens skill to review my code against the version I just installed.
-Flag parameter names that changed, anything unsupported by my instrument, and patterns
-with a better alternative. Then run the offline checks.
-```
-
-Review the changes yourself and run your tests. Check that the skill symlinks still resolve with
-`uvx library-skills --check`.
-
-## Start from an example
-
-The [examples directory](https://github.com/palmsens/palmsens-sdk/tree/main/python/examples) holds runnable
-scripts for single and multichannel measurements, streaming to CSV, aborting on a threshold, MethodSCRIPT,
-multiplexers and Lablink. They are executed in CI, so they stay current with the library. Asking your agent
-to adapt one is usually faster than generating a measurement script from scratch.
-
-## Verify what your agent produced
-
-Treat a reported measurement as unverified until there is a file to read. Save each run and inspect it:
+A reported measurement is unverified until you have read the file back. Ask your agent to save each run, then inspect it yourself:
 
 ```python
 import pypalmsens as ps
@@ -138,17 +74,35 @@ measurement = ps.measure(method)
 ps.save_measurement('run.pssession', measurement)
 
 loaded = ps.load_measurement('run.pssession')
-print(loaded.title, loaded.device.type)
-print(loaded.curves[0].plot())      # needs matplotlib
+print(loaded.title, loaded.device.type, len(loaded.curves))
+print(loaded.curves[0].y_array[:5])
 ```
 
-If `pandas` or `matplotlib` is missing, install them in your project environment — neither is a dependency of
-PyPalmSens.
+`pandas` and `matplotlib` are not dependencies of PyPalmSens. Install them in your project environment if you need `to_dataframe()` or `plot()`.
+
+## Lablink and RackMount
+
+Lablink runs the measurement on the hub and stores the result there, so the run continues after you disconnect. It needs the extra:
+
+```bash
+pip install "pypalmsens[lablink]"
+```
+
+An instrument or channel must be claimed before use. The claim is released when the `async with` block exits, or when the measurement ends if you set `auto_release=True`.
+A claim is a reservation, not a lock. Any user can release it from the dashboard, and every account has the same rights, including access to other users' stored measurements.
+
+On a shared hub, put the boundaries in your prompt:
+
+- claim only the instrument serials that belong to your project
+- never force-claim an instrument someone else is using
+- abort only jobs your client started
+
+Fast CV, fast impedance, corrosion methods and the Impedance stage of MixedMode are unsupported, and EIS/GEIS lack time/potential scans, fixed frequency and MaxEqTime. Multiplexer, bipot, triggers, save-to-internal-storage and hardware sync are not yet
+supported either. See [the status page](lablink/status.md). Live data and events come over SignalR, which needs a client library of its own.
 
 ## Read more
 
-- [Installation](installation.md) for platform-specific drivers and permissions
-- [Methods](methods.md) and [Connecting and Measuring](measuring.md) for measurement workflows
+- [Installation](installation.md) for drivers and permissions
+- [Methods](methods.md) and [Connecting and Measuring](measuring.md)
 - [Working with Data](data.md) for analysis, peaks and circuit fitting
-- [Lablink](lablink/index.md) for hub and RackMount control
-- `help(ps.<name>)` gives the same detail as the documentation pages
+- [Lablink](lablink/index.md) for Lablink hub and RackMount
